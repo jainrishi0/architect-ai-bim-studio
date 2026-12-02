@@ -25,7 +25,8 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Add wall endpoint/centerline snapping and L/T/X junction plus near-miss detection (automatic mitres, trim/extend, and geometry cleanup pending)
 - [x] Add room-derived floor slab objects, polygon area/volume, plan display, level-aware 3D extrusion and CSV quantity schedule
 - [x] Add optional slab void polygons; subtract void area/volume and render cut-outs in plan SVG, DXF and 3D extrusion (interactive void editing, containment validation and edge treatments pending)
-- [ ] Implement roofs with slope, eaves/ridge and controlled intersections
+- [x] Add parametric single-plane pitched roof objects with plan/3D/section depiction, slope elevation, thickness, area/volume schedule, IFC semantic mapping, validation and transactional edits
+- [ ] Implement multi-plane gable/hip roofs, ridge/eaves intersections, overhangs, roof openings and robust solid geometry
 - [x] Add typed rectangular/circular architectural columns with plan placement, 3D geometry, IFC candidate mapping, validation, quantity schedule and transactional edits
 - [x] Add typed structural beams with span-based plan footprint, level/elevation placement, 3D model, IFC candidate mapping, validation, schedule and transactional edits
 - [x] Add parametric straight stair flights with placement, plan/3D/section depiction, IFC candidate mapping, riser/tread schedule, validation and transactional edits
