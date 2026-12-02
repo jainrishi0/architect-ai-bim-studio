@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { createEmptyProject, type Point2D, type Wall } from '$lib/model/types';
   import { distance, snapPoint } from '$lib/geometry/measure';
 
@@ -13,6 +14,25 @@
   let grid = true;
   let zoom = 100;
   let undoStack: Wall[][] = [];
+  let hydrated = false;
+
+  onMount(() => {
+    try {
+      const saved = localStorage.getItem('architect-ai-bim-project-v1');
+      if (saved) {
+        const data = JSON.parse(saved);
+        if (data?.schemaVersion === 1 && Array.isArray(data.walls) && Array.isArray(data.levels)) {
+          project = data; walls = data.walls; status = 'Project restored from local autosave';
+        }
+      }
+    } catch { status = 'Autosave could not be read; starting a fresh project'; }
+    hydrated = true;
+  });
+
+  $: if (hydrated) {
+    try { localStorage.setItem('architect-ai-bim-project-v1', JSON.stringify({ ...project, walls, updatedAt: new Date().toISOString() })); }
+    catch { /* Storage may be disabled or full; manual export remains available. */ }
+  }
   let status = 'Click once to start a wall, then click to finish';
   let canvas: SVGSVGElement;
 
@@ -72,6 +92,8 @@
     status = 'Project JSON exported';
   }
   function handleKey(event: KeyboardEvent) {
+    if (event.key.toLowerCase() === 'w') { tool = 'wall'; firstPoint = null; status = 'Wall tool active'; }
+    if (event.key.toLowerCase() === 'v') { tool = 'select'; firstPoint = null; status = 'Select tool active'; }
     if (event.key === 'Escape') { firstPoint = null; status = 'Wall command cancelled'; }
     if (event.key === 'Delete' || event.key === 'Backspace') deleteSelected();
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); undo(); }
