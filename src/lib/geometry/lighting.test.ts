@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {calculateLightingRequirement,checkCeilingCoordination,generateCeilingLightLayout,type CeilingElement} from './lighting';
+import {calculateLightingRequirement,checkCeilingCoordination,generateCeilingLightLayout,ceilingLayoutToMepDevices,type CeilingElement} from './lighting';
 
 const room=[{x:0,y:0},{x:5,y:0},{x:5,y:4},{x:0,y:4}];
 
@@ -29,6 +29,15 @@ describe('reflected ceiling and lighting calculations',()=>{
     const issues=checkCeilingCoordination(items,.2);
     expect(issues[0].code).toBe('RCP_ELEMENT_OVERLAP');
     expect(issues.some(i=>i.relatedId==='D1')).toBe(true);
+  });
+  it('converts a generated RCP layout into room-linked BIM lighting devices',()=>{
+    const layout=generateCeilingLightLayout({roomId:'R1',roomPolygon:room,targetLux:300,fixtureLumens:1500,
+      utilizationFactor:.6,maintenanceFactor:.8,fixtureWidth:.15,fixtureDepth:.15,ceilingElevation:2.8,wallOffset:.4});
+    const devices=ceilingLayoutToMepDevices('R1','L1',layout);
+    expect(devices).toHaveLength(layout.fixtures.length);
+    expect(devices.every(item=>item.kind==='light'&&item.system==='lighting'&&item.levelId==='L1')).toBe(true);
+    expect(devices[0].properties).toContainEqual({name:'RoomId',value:'R1'});
+    expect(devices[0].elevation).toBe(2.8);
   });
   it('rejects invalid photometric inputs',()=>{
     expect(()=>calculateLightingRequirement(20,300,0,.6,.8)).toThrow();
