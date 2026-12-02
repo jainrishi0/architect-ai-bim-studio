@@ -14,7 +14,7 @@ function areaOf(p:Point2D[]):number{let a=0;for(let i=0;i<p.length;i++){const q=
 function stepString(v:string):string{return "'"+v.replace(/[\u0000-\u001f\u007f]/g,' ').replace(/'/g,"''")+"'";}
 function stepReal(v:number):string{if(!Number.isFinite(v))throw new Error('IFC real value must be finite.');const text=String(v);return /[.eE]/.test(text)?text:text+'.';}
 function stepGuid(v:string):string{const chars='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';let a=0xcbf29ce484222325n,b=0x84222325cbf29ce4n;for(const c of v){const n=BigInt(c.codePointAt(0)!);a=((a^n)*0x100000001b3n)&0xffffffffffffffffn;b=((b^(n+1n))*0x100000001b3n)&0xffffffffffffffffn;}let n=(a<<64n)|b,out='';for(let i=0;i<22;i++){out=chars[Number(n&63n)]+out;n>>=6n;}return out;}
-function valueStep(v:string|number|boolean):string{if(typeof v==='boolean')return 'IFCBOOLEAN('+(v?'.T.':'.F.')+')';if(typeof v==='number'){if(!Number.isFinite(v))return '
+function valueStep(v:string|number|boolean):string{if(typeof v==='boolean')return 'IFCBOOLEAN('+(v?'.T.':'.F.')+')';if(typeof v==='number')return Number.isFinite(v)?'IFCREAL('+stepReal(v)+')':'$';return stepString(v);}
 export function buildIfcExchangeDraft(project:Project):IfcExchangeDraft{
  const warnings:string[]=[],storeys:IfcEntityDraft[]=project.levels.map(l=>({globalId:l.id,entityType:'IfcBuildingStorey',name:l.name,sourceId:l.id,propertySets:[]})),elements:IfcEntityDraft[]=[],relationships:IfcExchangeDraft['relationships']=[];
  const add=(e:IfcEntityDraft)=>{elements.push(e);if(e.storeyId&&storeys.some(s=>s.sourceId===e.storeyId))relationships.push({type:'IfcRelContainedInSpatialStructure',relatingId:e.storeyId,relatedId:e.globalId});else warnings.push('Element '+e.name+' has no resolvable storey.');};
