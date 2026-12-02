@@ -3,6 +3,7 @@
   import * as THREE from 'three';
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
   import type { Wall, Opening, Furniture, MaterialFinish, Level, FloorSlab, Column, Beam, Stair, Ramp, Railing, Roof, MEPDevice, MEPRun } from '$lib/model/types';
+  import { buildStairAssemblyGeometry } from '$lib/geometry/stair-layouts';
   import { buildCabinetAssembly, cabinetSpecFromFurniture } from '$lib/geometry/cabinetry';
   import { roofElevationAt } from '$lib/geometry/roofs';
   import { buildMultiPlaneRoof } from '$lib/geometry/multi-plane-roofs';
@@ -175,13 +176,33 @@
     stairGroup.clear();
     for(const stair of stairs){
       if(stair.risers<1||stair.run<=0||stair.rise<=0)continue;
-      const level=levels.find(l=>l.id===stair.levelId)?.elevation??0,finish=finishes.find(f=>f.id===stair.finishId),material=new THREE.MeshStandardMaterial({color:finish?.colorHex??0xb8b1a5,roughness:.75});
-      const flight=new THREE.Group(),tread=stair.run/stair.risers,riser=stair.rise/stair.risers;
-      for(let i=0;i<stair.risers;i++){
-        const treadMesh=new THREE.Mesh(new THREE.BoxGeometry(tread,.045,stair.width),material.clone());treadMesh.position.set(tread*(i+.5),riser*(i+1)-.0225,-stair.width/2);treadMesh.castShadow=true;treadMesh.receiveShadow=true;flight.add(treadMesh);
-        if(i<stair.risers-1){const riserMesh=new THREE.Mesh(new THREE.BoxGeometry(.035,riser,stair.width),material.clone());riserMesh.position.set(tread*(i+1),riser*(i+1)/2,-stair.width/2);riserMesh.castShadow=true;flight.add(riserMesh);}
+      const level=levels.find(l=>l.id===stair.levelId)?.elevation??0;
+      const finish=finishes.find(f=>f.id===stair.finishId);
+      const material=new THREE.MeshStandardMaterial({color:finish?.colorHex??0xb8b1a5,roughness:.75});
+      let geometry;
+      try{geometry=buildStairAssemblyGeometry(stair);}catch{continue;}
+      for(const flight of geometry.flights){
+        for(const tread of flight.treads){
+          const p0=tread.polygon[0],p1=tread.polygon[1],p2=tread.polygon[2];
+          const depth=Math.hypot(p1.x-p0.x,p1.y-p0.y),width=Math.hypot(p2.x-p1.x,p2.y-p1.y);
+          const angle=Math.atan2(p1.y-p0.y,p1.x-p0.x),riser=Math.max(.001,flight.riserHeight);
+          const treadMesh=new THREE.Mesh(new THREE.BoxGeometry(depth,.045,width),material.clone());
+          treadMesh.position.set(tread.center.x,level+tread.elevation-.0225,-tread.center.y);
+          treadMesh.rotation.y=angle;treadMesh.castShadow=true;treadMesh.receiveShadow=true;stairGroup.add(treadMesh);
+          const front={x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2};
+          const riserMesh=new THREE.Mesh(new THREE.BoxGeometry(.035,riser,width),material.clone());
+          riserMesh.position.set(front.x,level+tread.elevation-riser/2,-front.y);
+          riserMesh.rotation.y=angle;riserMesh.castShadow=true;stairGroup.add(riserMesh);
+        }
       }
-      flight.position.set(stair.position.x,level,-stair.position.y);flight.rotation.y=stair.rotation;stairGroup.add(flight);
+      for(const landing of geometry.landings){
+        const p0=landing.polygon[0],p1=landing.polygon[1],p2=landing.polygon[2];
+        const depth=Math.hypot(p1.x-p0.x,p1.y-p0.y),width=Math.hypot(p2.x-p1.x,p2.y-p1.y);
+        const center=landing.polygon.reduce((sum,p)=>({x:sum.x+p.x/4,y:sum.y+p.y/4}),{x:0,y:0});
+        const mesh=new THREE.Mesh(new THREE.BoxGeometry(depth,.05,width),material.clone());
+        mesh.position.set(center.x,level+landing.elevation-.025,-center.y);
+        mesh.rotation.y=Math.atan2(p1.y-p0.y,p1.x-p0.x);mesh.castShadow=true;mesh.receiveShadow=true;stairGroup.add(mesh);
+      }
     }
   }
   function rebuildBeams(){
