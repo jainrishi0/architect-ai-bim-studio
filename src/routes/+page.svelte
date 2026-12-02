@@ -8,7 +8,9 @@
   type Tool = 'select' | 'wall' | 'opening';
   let project = createEmptyProject('Untitled interior');
   let tool: Tool = 'wall';
-  let walls: Wall[] = [];\n  let openings: Opening[] = [];\n  let openingKind: 'door' | 'window' = 'door';
+  let walls: Wall[] = [];
+  let openings: Opening[] = [];
+  let openingKind: 'door' | 'window' = 'door';
   let selectedId: string | null = null;
   let firstPoint: Point2D | null = null;
   let cursor: Point2D | null = null;
@@ -32,7 +34,7 @@
   });
 
   $: if (hydrated) {
-    try { localStorage.setItem('architect-ai-bim-project-v1', JSON.stringify({ ...project, walls, updatedAt: new Date().toISOString() })); }
+    try { localStorage.setItem('architect-ai-bim-project-v1', JSON.stringify({ ...project, walls, openings, updatedAt: new Date().toISOString() })); }
     catch { /* Storage may be disabled or full; manual export remains available. */ }
   }
   let status = 'Click once to start a wall, then click to finish';
@@ -51,7 +53,14 @@
   function onMove(event: PointerEvent) { cursor = svgToWorld(eventPoint(event)); }
   function onCanvasClick(event: PointerEvent) {
     const point = svgToWorld(eventPoint(event));
-    if (tool === 'opening') {\n      const nearest = [...walls].map(w => { const dx=w.end.x-w.start.x, dy=w.end.y-w.start.y, len=Math.hypot(dx,dy); const t=Math.max(0,Math.min(1,((point.x-w.start.x)*dx+(point.y-w.start.y)*dy)/(len*len||1))); const d=Math.hypot(point.x-(w.start.x+t*dx),point.y-(w.start.y+t*dy)); return {w,t,d,len}; }).filter(x=>x.d<0.5).sort((a,b)=>a.d-b.d)[0];\n      if (!nearest) { status='Click within 0.5 m of a wall to place an opening'; return; }\n      const width=openingKind==='door'?0.9:1.2, height=openingKind==='door'?2.1:1.2, sill=openingKind==='door'?0:0.9;\n      if (nearest.len < width+0.15) { status='Selected wall is too short for this opening'; return; }\n      openings=[...openings,{id:crypto.randomUUID(),wallId:nearest.w.id,kind:openingKind,offset:Math.max(width/2,Math.min(nearest.len-width/2,nearest.t*nearest.len)),width,height,sill}];\n      status=openingKind==='door'?'Door placed · 900 × 2100 mm':'Window placed · 1200 × 1200 mm';\n    } else if (tool === 'wall') {
+    if (tool === 'opening') {
+      const nearest = [...walls].map(w => { const dx=w.end.x-w.start.x, dy=w.end.y-w.start.y, len=Math.hypot(dx,dy); const t=Math.max(0,Math.min(1,((point.x-w.start.x)*dx+(point.y-w.start.y)*dy)/(len*len||1))); const d=Math.hypot(point.x-(w.start.x+t*dx),point.y-(w.start.y+t*dy)); return {w,t,d,len}; }).filter(x=>x.d<0.5).sort((a,b)=>a.d-b.d)[0];
+      if (!nearest) { status='Click within 0.5 m of a wall to place an opening'; return; }
+      const width=openingKind==='door'?0.9:1.2, height=openingKind==='door'?2.1:1.2, sill=openingKind==='door'?0:0.9;
+      if (nearest.len < width+0.15) { status='Selected wall is too short for this opening'; return; }
+      openings=[...openings,{id:crypto.randomUUID(),wallId:nearest.w.id,kind:openingKind,offset:Math.max(width/2,Math.min(nearest.len-width/2,nearest.t*nearest.len)),width,height,sill}];
+      status=openingKind==='door'?'Door placed · 900 × 2100 mm':'Window placed · 1200 × 1200 mm';
+    } else if (tool === 'wall') {
       if (!firstPoint) {
         firstPoint = point;
         status = 'Choose the endpoint · Esc cancels';
@@ -77,7 +86,7 @@
   }
   function deleteSelected() {
     if (!selectedId) return;
-    saveUndo(); walls = walls.filter(w => w.id !== selectedId); selectedId = null; status = 'Selected wall deleted';
+    saveUndo(); walls = walls.filter(w => w.id !== selectedId); openings = openings.filter(o => o.wallId !== selectedId); selectedId = null; status = 'Selected wall deleted';
   }
   function undo() {
     if (!undoStack.length) return;
@@ -95,7 +104,8 @@
   }
   function handleKey(event: KeyboardEvent) {
     if (event.key.toLowerCase() === 'w') { tool = 'wall'; firstPoint = null; status = 'Wall tool active'; }
-    if (event.key.toLowerCase() === 'o') { tool='opening'; firstPoint=null; status='Click a wall to place opening'; }\n    if (event.key.toLowerCase() === 'v') { tool = 'select'; firstPoint = null; status = 'Select tool active'; }
+    if (event.key.toLowerCase() === 'o') { tool='opening'; firstPoint=null; status='Click a wall to place opening'; }
+    if (event.key.toLowerCase() === 'v') { tool = 'select'; firstPoint = null; status = 'Select tool active'; }
     if (event.key === 'Escape') { firstPoint = null; status = 'Wall command cancelled'; }
     if (event.key === 'Delete' || event.key === 'Backspace') deleteSelected();
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); undo(); }
