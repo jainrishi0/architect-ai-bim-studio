@@ -38,6 +38,7 @@ Other supported types:
 - `add-stair`, `update-stair`, `delete-stair` — position, width, run, rise, riser count, rotation and level.
 - `add-ramp`, `update-ramp`, `delete-ramp` — position, width, run, rise, thickness, rotation and level.
 - `add-railing`, `update-railing`, `delete-railing` — start/end, height, profile width, post spacing, base offset and level.
+- `add-roof`, `update-roof`, `delete-roof` — polygon, pitch, slope direction, thickness, level and elevation offset.
 - `add-furniture`, `update-furniture`, `delete-furniture` — typed furniture dimensions, position, rotation, parameters and level.
 - `assign-room-finish` — room ID, `surface` (`floor` or `ceiling`) and finish ID.
 
