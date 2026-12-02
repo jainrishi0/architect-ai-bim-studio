@@ -368,7 +368,7 @@
       const raw=JSON.parse(await file.text()),data=migrateProjectData(raw);
       if(!data)throw new Error('Unsupported project schema or invalid JSON structure.');
       const issues=validateProject(data),errors=issues.filter(issue=>issue.severity==='error');
-      if(errors.length&&!confirm('Imported model has '+errors.length+' validation error(s). Load it for repair?\n'+errors.slice(0,5).map(i=>i.message).join('\n')))return;
+      if(errors.length&&!confirm('Imported model has '+errors.length+' validation error(s). Load it for repair?\\n'+errors.slice(0,5).map(i=>i.message).join('\\n')))return;
       saveUndo();project=data;walls=data.walls;openings=data.openings??[];rooms=data.rooms??[];furniture=data.furniture??[];finishes=data.finishes??[];slabs=data.slabs??[];dimensions=data.dimensions??[];grids=data.grids??[];wallAssemblies=data.wallAssemblies??[];activeLevelId=data.levels[0]?.id??'';selectedId=null;firstPoint=null;
       status='Project imported · '+issues.length+' validation issue(s) · '+file.name;
     }catch(error){status='Project import failed · '+(error instanceof Error?error.message:'file read/parse error');}
