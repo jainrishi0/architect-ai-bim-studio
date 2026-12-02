@@ -32,19 +32,22 @@ See [Product Brief](docs/PRODUCT_BRIEF.md), [Architecture](docs/ARCHITECTURE.md)
 
 The current working slice includes:
 
-- Persisted wall, hosted opening, room, furniture, grid, dimension, wall-assembly, sheet, level, and slab data
+- Persisted wall, hosted opening, room, furniture, grid, dimension, wall-assembly, sheet, level, and slab data, including optional slab void rings
 - Legacy project normalization, undo snapshots, and live model validation
 - Active-storey drafting and level-aware wall/furniture/slab placement in the 3D viewport
 - Grid-axis drawing, wall endpoint/centerline snapping, and wall-junction/near-miss checks
-- Editable layered wall assemblies, room finish assignments, and wall/room/slab/assembly quantity schedules
-- Wall elevations, fitted A3 plan sheets, vector plan SVG, and millimetre-based plan DXF exports
+- Editable layered wall assemblies, room finish assignments, wall/room/slab/assembly quantity schedules, and a host/storey-linked door-window schedule
+- Wall elevations, fitted A3 plan sheets, vector plan SVG, millimetre-based plan DXF, and diagrammatic straight-cut section SVG exports
+- Full-model JSON import/export with schema normalization and validation feedback
+- IFC4 STEP semantic exchange prototype for storeys, walls, openings, spaces, furniture, containment and property sets
+- Validated JSON model-batch preview/approval covering supported wall, opening, room, slab, furniture and finish commands
 - Atomic validated model transactions as a foundation for future AI-generated edits
 
 CI currently runs Svelte/TypeScript checks, Vitest, and the production build. Passing a CI run validates that commit's checks; it does not mean every roadmap capability is complete.
 
 ## Not yet complete
 
-Production IFC serialization/import, PDF export, fully editable sheet composition, automated section/elevation generation, advanced wall joins/trim, slab voids and edge conditions, detailed millwork, lighting systems, broader clash/accessibility analysis, and an integrated AI copilot with approval/audit UI remain in development. See the roadmap for the detailed status.
+Full schema-validated IFC4 geometry and import/round-trip, PDF output, complete multi-view/editable sheet composition, true solid section generation, automatic wall trimming/mitres, interactive slab-void editing and edge conditions, detailed millwork/cabinetry, lighting/ceiling systems, circulation/accessibility/clash analysis, and a connected AI provider with persistent audit history remain in development. The current section export is diagrammatic; IFC export is semantic and not yet validator-certified. See the roadmap for the detailed status.
 
 ## Development
 
