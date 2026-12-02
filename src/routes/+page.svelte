@@ -14,6 +14,7 @@
   import { formatLength } from '$lib/geometry/length-format';
   import { buildAssemblyTakeoff } from '$lib/geometry/assembly-takeoff';
   import { buildWallSchedule } from '$lib/geometry/wall-schedule';
+  import { buildRoomSchedule } from '$lib/geometry/room-schedule';
   import { generatePlanSvg } from '$lib/documentation/plan-svg';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
@@ -181,9 +182,15 @@
   }
   $: assemblyTakeoff = buildAssemblyTakeoff({ ...project, walls, openings, wallAssemblies, finishes });
   $: wallSchedule = buildWallSchedule({ ...project, walls, openings, wallAssemblies, finishes });
+  $: roomSchedule = buildRoomSchedule({ ...project, rooms, finishes });
   $: modelIssues = [...validateProject({ ...project, walls, openings, rooms, furniture, finishes }), ...checkFurnitureOverlaps(furniture)];
   $: modelErrorCount = modelIssues.filter(issue => issue.severity === 'error').length;
   $: modelWarningCount = modelIssues.filter(issue => issue.severity === 'warning').length;
+  function exportRoomSchedule() {
+    const rows=[['Room','Level','Area m2','Perimeter m','Floor finish','Ceiling finish'],...roomSchedule.map(r=>[r.name,r.level,r.area.toFixed(2),r.perimeter.toFixed(2),r.floorFinish,r.ceilingFinish])];
+    const csv=rows.map(row=>row.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(',')).join('\n');
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-room-schedule.csv';a.click();URL.revokeObjectURL(url);status='Room schedule exported';
+  }
   function exportWallSchedule() {
     const rows=[['Wall ID','Level','Length m','Height m','Thickness m','Gross area m2','Opening area m2','Net area m2','Assembly','Finish'],...wallSchedule.map(r=>[r.wallId,r.level,r.length.toFixed(3),r.height.toFixed(3),r.thickness.toFixed(3),r.grossArea.toFixed(2),r.openingArea.toFixed(2),r.netArea.toFixed(2),r.assembly,r.finish])];
     const csv=rows.map(row=>row.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(',')).join('\n');
@@ -452,6 +459,7 @@
           </div>
         {/each}
       </div>
+      <div class="panel-title right-title">ROOM SCHEDULE <span>{roomSchedule.length}</span></div><div class="finish-list">{#if roomSchedule.length===0}<small>Detect enclosed rooms to produce a room schedule.</small>{:else}{#each roomSchedule as row (row.roomId)}<div class="finish-row"><b>{row.name} · {row.level}</b><small>{row.area.toFixed(2)} m² area · {row.perimeter.toFixed(2)} m perimeter</small><small>Floor: {row.floorFinish} · Ceiling: {row.ceilingFinish}</small></div>{/each}<button class="schedule-export" onclick={exportRoomSchedule}>Export room schedule CSV ↗</button>{/if}</div>
       <div class="panel-title right-title">WALL SCHEDULE <span>{wallSchedule.length}</span></div><div class="finish-list">{#if wallSchedule.length===0}<small>Draw walls to create a wall schedule.</small>{:else}{#each wallSchedule as row (row.wallId)}<div class="finish-row"><b>{row.level} · {row.assembly}</b><small>{row.length.toFixed(2)} m long · {row.height.toFixed(2)} m high · {(row.thickness*1000).toFixed(0)} mm</small><small>Gross {row.grossArea.toFixed(2)} m² · openings {row.openingArea.toFixed(2)} m² · net {row.netArea.toFixed(2)} m²</small><small>Finish: {row.finish}</small></div>{/each}<button class="schedule-export" onclick={exportWallSchedule}>Export wall schedule CSV ↗</button>{/if}</div>
       <div class="panel-title right-title">ASSEMBLY TAKEOFF <span>{assemblyTakeoff.length}</span></div><div class="finish-list">{#if assemblyTakeoff.length===0}<small>Assign a layered wall assembly to generate net material area and layer volume quantities.</small>{:else}{#each assemblyTakeoff as row (row.assemblyId+'-'+row.layerId)}<div class="finish-row"><b>{row.assemblyName} · {row.layerName}</b><small>{row.material} · {(row.thickness*1000).toFixed(0)} mm</small><small>Net {row.netArea.toFixed(2)} m² · order {row.orderArea.toFixed(2)} m²</small><small>Volume {row.volume.toFixed(3)} m³ · {row.wastePercent}% waste</small></div>{/each}<button class="schedule-export" onclick={exportAssemblyTakeoff}>Export layered takeoff CSV ↗</button>{/if}</div>
       <div class="panel-title right-title">MODEL CHECK <span>{modelIssues.length}</span></div>
