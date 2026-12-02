@@ -9,9 +9,9 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Add element classification/property extension points
 - [x] Add a pure project validation service for IDs, levels, wall geometry, hosted openings, rooms, furniture, and assembly references
 - [x] Add construction assembly thickness and quantity helpers
-- [ ] Add schema migration registry and native project version upgrade tests
+- [x] Add schema-v1 compatibility normalization and legacy-project tests (future versioned migrations still pending)
 - [ ] Add assembly editor, layer reorder, thickness reconciliation, and wall-type assignment UI
-- [ ] Add project issue panel with severity, element selection, and safe repair actions
+- [x] Add live model issue panel with severity counts and element selection (safe automated repair actions still pending)
 - [ ] Define canonical internal units and enforce them at import boundaries
 
 **Exit criteria:** invalid or orphaned elements are detectable; a wall type can be assigned and audited; legacy projects open without data loss; automated migration and validation tests pass.
@@ -37,7 +37,7 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Add area-based floor and ceiling finish takeoff calculation
 - [x] Add finish procurement quantity and cost calculation
 - [x] Expand furniture and millwork type/parameter domain
-- [ ] Build room finish editor and room schedule
+- [x] Add room floor/ceiling finish assignment editor and aggregated procurement schedule CSV
 - [ ] Add finish takeoff aggregation across walls, floors, ceilings, skirting, and joinery
 - [ ] Add furniture clearances, circulation and accessibility checks
 - [ ] Add cabinet carcass, panel, shutter, drawer, hardware and material subassemblies
@@ -86,6 +86,6 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 
 ## Current implementation status
 
-The repository has foundational commits across all five phases: construction assemblies and model validation; unit conversion and dimension geometry; room finish quantity calculations; BIM documentation types; and an inspectable IFC mapping draft.
+The repository now has some end-user integrations in addition to foundations: a live BIM issue panel in the workspace, room floor/ceiling finish assignment and CSV procurement schedule, and schema-v1 autosave normalization with migration tests. These remain partial implementations; construction assemblies and model validation; unit conversion and dimension geometry; room finish quantity calculations; BIM documentation types; and an inspectable IFC mapping draft.
 
 These are **domain foundations**, not completed end-user workflows. The assembly editor, advanced architectural geometry, drawing-sheet engine, standards-compliant IFC serializer, full AI transaction layer, and end-to-end QA remain outstanding.
