@@ -22,7 +22,8 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Extend domain types for storey height, grids, and storey-aware annotations/dimensions
 - [x] Add persisted plan grid-axis placement, snapping, bubbles/labels, and validation (grid schedule export pending)
 - [x] Add wall endpoint/centerline snapping and L/T/X junction plus near-miss detection (automatic mitres, trim/extend, and geometry cleanup pending)
-- [x] Add room-derived floor slab objects, polygon area/volume, plan display, level-aware 3D extrusion and CSV quantity schedule (voids, edge conditions, and editable slab boundaries pending)
+- [x] Add room-derived floor slab objects, polygon area/volume, plan display, level-aware 3D extrusion and CSV quantity schedule
+- [x] Add optional slab void polygons; subtract void area/volume and render cut-outs in plan SVG, DXF and 3D extrusion (void editing/robust polygon containment and edge treatments pending)
 - [ ] Implement roofs with slope, eaves/ridge and controlled intersections
 - [ ] Implement stairs, ramps, railings, beams, and columns as typed objects
 - [ ] Add level-aware 3D placement and vertical constraints
@@ -38,7 +39,8 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Add finish procurement quantity and cost calculation
 - [x] Expand furniture and millwork type/parameter domain
 - [x] Add room floor/ceiling finish assignment editor and aggregated procurement schedule CSV
-- [x] Add wall schedule and layered wall-assembly material takeoff with opening deductions and CSV exports (skirting/joinery takeoff pending)
+- [x] Add wall schedule and layered wall-assembly material takeoff with opening deductions and CSV exports
+- [x] Add model-linked door/window schedule with host wall, storey, opening dimensions and CSV export (hardware/door-set detailing pending)
 - [x] Add rotated-footprint furniture overlap warnings linked to model elements (clearance distances, circulation routes, and accessibility rule checks pending)
 - [ ] Add cabinet carcass, panel, shutter, drawer, hardware and material subassemblies
 - [ ] Add lighting and reflected-ceiling coordination model
@@ -109,6 +111,6 @@ These are implemented slices, not the full seven workstreams. The drawing system
 
 ## Current implementation status
 
-The repository now includes integrated model validation and furniture overlap warnings; an editable layered wall-assembly library with assignment and thickness reconciliation; room floor/ceiling finish assignment with a procurement CSV schedule; schema-v1 autosave normalization; and a persistent aligned dimension tool with witness lines and labels. Construction assembly, dimension and coordination tests have been added. These workflows are still foundational: The IFC sanitizer/test commit passed CI. Recent section/UI commits have CI runs failing during npm dependency installation because the registry returned a missing Rollup tarball (HTTP 404); therefore those commits remain pending a clean rerun. Several production capabilities remain incomplete.
+The repository now includes integrated model validation and furniture overlap warnings; an editable layered wall-assembly library with assignment and thickness reconciliation; room floor/ceiling finish assignment with a procurement CSV schedule; schema-v1 autosave normalization; and a persistent aligned dimension tool with witness lines and labels. Construction assembly, dimension and coordination tests have been added. These workflows are still foundational: The IFC STEP string-sanitization commit passed CI. Recent section, opening schedule, transaction UI and slab-void commits have encountered transient npm install failures (Rollup tarball HTTP 404); failed dependency-install jobs are being retried. These feature commits are not yet certified by a full clean latest-head CI run. Several production capabilities remain incomplete.
 
 These are **domain foundations**, not completed end-user workflows. The assembly editor, advanced architectural geometry, drawing-sheet engine, standards-compliant IFC serializer, full AI transaction layer, and end-to-end QA remain outstanding.
