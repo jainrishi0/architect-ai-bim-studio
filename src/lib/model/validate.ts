@@ -1,4 +1,5 @@
 import type { Project } from './types';
+import { summarizeAssembly } from '../geometry/construction';
 
 export type ModelIssueSeverity = 'error' | 'warning';
 export interface ModelIssue { code: string; severity: ModelIssueSeverity; elementId?: string; message: string; }
@@ -15,6 +16,11 @@ export function validateProject(project: Project): ModelIssue[] {
   project.levels.forEach((level) => {
     register(level.id, 'Level');
     if (!Number.isFinite(level.elevation)) issues.push({ code: 'INVALID_LEVEL_ELEVATION', severity: 'error', elementId: level.id, message: 'Level elevation must be finite.' });
+  });
+  project.wallAssemblies?.forEach((assembly) => {
+    register(assembly.id, 'Wall assembly');
+    const summary = summarizeAssembly(assembly);
+    summary.issues.forEach((message) => issues.push({ code: 'INVALID_WALL_ASSEMBLY', severity: 'error', elementId: assembly.id, message }));
   });
   project.walls.forEach((wall) => {
     register(wall.id, 'Wall');
