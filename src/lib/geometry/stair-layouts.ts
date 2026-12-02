@@ -1,4 +1,4 @@
-import type { Point2D } from '../model/types';
+import type { Point2D, Stair } from '../model/types';
 
 export interface StairFlightSpec { id:string; path:Point2D[]; width:number; rise:number; risers:number; }
 export interface StairLandingSpec { afterFlightId:string; depth:number; width?:number; }
@@ -87,6 +87,25 @@ export function buildMultiFlightStair(flights:StairFlightSpec[],landings:StairLa
     }
   }
   return{flights:output,landings:landingOutput,totalRise:elevation,totalRun};
+}
+
+/** Returns authored flight paths, or adapts a legacy straight Stair to one path-based flight. */
+export function stairFlightSpecs(stair:Stair):StairFlightSpec[]{
+  if(stair.flights?.length)return stair.flights.map(flight=>structuredClone(flight));
+  const c=Math.cos(stair.rotation),s=Math.sin(stair.rotation);
+  return[{id:stair.id,path:[{...stair.position},{x:stair.position.x+stair.run*c,y:stair.position.y+stair.run*s}],
+    width:stair.width,rise:stair.rise,risers:stair.risers}];
+}
+
+/** Unified geometry path for both legacy straight and authored multi-flight stairs. */
+export function buildStairAssemblyGeometry(stair:Stair):MultiFlightStairGeometry{
+  return buildMultiFlightStair(stairFlightSpecs(stair),stair.landings??[]);
+}
+
+/** Separate footprints are preserved for drawing/export; the overall stair envelope is not used as a false polygon. */
+export function stairAssemblyFootprints(stair:Stair):Point2D[][]{
+  const geometry=buildStairAssemblyGeometry(stair);
+  return[...geometry.flights.map(flight=>flight.footprint),...geometry.landings.map(landing=>landing.polygon)];
 }
 
 /** Samples a circular centreline into points suitable for a curved stair flight. */
