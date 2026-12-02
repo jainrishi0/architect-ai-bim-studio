@@ -336,7 +336,7 @@
     const blob=new Blob([dxf],{type:'application/dxf;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-plan.dxf';a.click();URL.revokeObjectURL(url);status='Active storey DXF exported · millimetre units';
   }
   function exportIfc() {
-    const step=exportIfc4Step({...project,walls,openings,rooms,furniture,finishes,slabs});
+    const step=exportIfc4Step({...project,walls,openings,rooms,furniture,finishes,slabs,columns});
     const blob=new Blob([step],{type:'application/step;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-model.ifc';a.click();URL.revokeObjectURL(url);status='IFC4 STEP semantic exchange exported · review geometry completeness before coordination use';
   }
   function runValidatedModelBatch() {
@@ -346,7 +346,7 @@
     try { commands=JSON.parse(raw) as ModelCommand[];if(!Array.isArray(commands)||commands.length===0)throw new Error('Expected a non-empty JSON array.'); }
     catch(error){status='Command JSON invalid · '+(error instanceof Error?error.message:'parse error');return;}
     try {
-      const base={...project,walls,openings,rooms,furniture,finishes,slabs,dimensions,grids,wallAssemblies};
+      const base={...project,walls,openings,rooms,furniture,finishes,slabs,columns,dimensions,grids,wallAssemblies};
       const result=applyModelTransaction(base,commands);
       if(!confirm('Validated '+result.commandCount+' command(s). Changed: '+result.changedElementIds.join(', ')+'. Apply this transaction?')){status='Validated model batch discarded';return;}
       saveUndo();project=result.project;walls=result.project.walls;openings=result.project.openings;rooms=result.project.rooms;furniture=result.project.furniture;finishes=result.project.finishes;slabs=result.project.slabs??[];columns=result.project.columns??[];dimensions=result.project.dimensions??[];grids=result.project.grids??[];wallAssemblies=result.project.wallAssemblies??[];
@@ -457,7 +457,7 @@
         <div class="mode-switch"><button class:chosen={viewMode === '2d'} onclick={() => viewMode = '2d'}>2D</button><button class:chosen={viewMode === '3d'} onclick={() => viewMode = '3d'}>3D</button></div><div class="toolbar-right"><label class="unit">DISPLAY UNITS <select aria-label="Project display units" bind:value={project.units}><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option><option value="ft">ft</option><option value="in">in</option></select></label><button class="square" onclick={() => zoom = Math.min(zoom * 1.2, 240)}>＋</button><button class="square" onclick={() => zoom = Math.max(zoom / 1.2, 40)}>－</button><button class="square" onclick={() => zoom = 100}>⌖</button></div>
       </div>
       <section class="drawing">
-        {#if viewMode === '3d'}<ModelViewport {walls} {openings} {furniture} {finishes} {slabs} levels={project.levels} />{/if}<div class="drawing-corner">MODEL SPACE <span>·</span> 2D</div>
+        {#if viewMode === '3d'}<ModelViewport {walls} {openings} {furniture} {finishes} {slabs} {columns} levels={project.levels} />{/if}<div class="drawing-corner">MODEL SPACE <span>·</span> 2D</div>
         <svg bind:this={canvas} viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid meet" class="canvas" class:grid-on={grid} class:invisible={viewMode === '3d'} onpointermove={onMove} onclick={onCanvasClick} onkeydown={handleKey} tabindex="0" role="application" aria-label="Interactive floor plan editor">
           <defs>
             <pattern id="smallGrid" width={zoom * .25} height={zoom * .25} patternUnits="userSpaceOnUse" x={600 % (zoom*.25)} y={360 % (zoom*.25)}><path d="M 0 0 H 100 V 100" fill="none" stroke="#272931" stroke-width="0.7" /></pattern>
