@@ -44,4 +44,30 @@ describe('IFC STEP semantic export', () => {
     expect(out).toContain("'Owner''s Plan'");
     expect(out).not.toContain('Owner\'s\nPlan');
   });
+  it('exports provisional geometry coverage for slabs, spaces, furniture and all new element families', () => {
+    const p=createEmptyProject('Coordination sample');
+    const level=p.levels[0].id;
+    p.slabs=[{id:'slab-A',name:'Ground slab',polygon:[{x:0,y:0},{x:6,y:0},{x:6,y:4},{x:0,y:4}],
+      holes:[[{x:2,y:1},{x:3,y:1},{x:3,y:2},{x:2,y:2}]],thickness:.18,levelId:level}];
+    p.rooms=[{id:'room-A',name:'Living',polygon:[{x:0,y:0},{x:6,y:0},{x:6,y:4},{x:0,y:4}],area:24,perimeter:20,levelId:level}];
+    p.furniture=[{id:'furniture-A',kind:'wardrobe',position:{x:1,y:1},rotation:0,width:1.8,depth:.6,height:2.4,levelId:level,
+      parameters:{doorCount:3,drawerCount:2,shelfCount:4}}];
+    p.stairs=[{id:'stair-A',position:{x:0,y:0},width:1.2,run:3,rise:2.8,risers:16,rotation:0,levelId:level}];
+    p.ramps=[{id:'ramp-A',position:{x:0,y:0},width:1.2,run:3,rise:.25,thickness:.15,rotation:0,levelId:level}];
+    p.railings=[{id:'rail-A',start:{x:0,y:0},end:{x:3,y:0},height:1.05,profileWidth:.05,postSpacing:1,baseOffset:0,levelId:level}];
+    p.roofs=[{id:'roof-A',name:'Gable',polygon:[{x:0,y:0},{x:6,y:0},{x:6,y:4},{x:0,y:4}],
+      thickness:.15,pitchDegrees:25,slopeDirection:0,levelId:level,elevationOffset:3,form:'gable',ridgeAxis:'x',overhang:.25}];
+    const out=exportIfc4Step(p);
+    expect(out).toContain('IFCSLAB(');
+    expect(out).toContain('IFCARBITRARYCLOSEDPROFILEDEF(');
+    expect(out).toContain('IFCARBITRARYPROFILEDEFWITHVOIDS(');
+    expect(out).toContain('IFCSPACE(');
+    expect(out).toContain('IFCFURNISHINGELEMENT(');
+    expect(out).toContain('IFCSTAIRFLIGHT(');
+    expect(out).toContain('IFCRAMP(');
+    expect(out).toContain('IFCRAILING(');
+    expect(out).toContain('IFCTRIANGULATEDFACESET(');
+    expect(out).toContain('IFCEXTRUDEDAREASOLID(');
+  });
+
 });
