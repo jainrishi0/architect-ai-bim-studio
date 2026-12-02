@@ -1,0 +1,6 @@
+import type {Project,Railing} from '../model/types';
+import {railingLength,railingPostCount,railingApproxVolume} from './railings';
+import {formatLength} from './length-format';
+export interface RailingScheduleRow{id:string;level:string;length:number;height:number;profile:number;postSpacing:number;posts:number;approxVolume:number;}
+export function buildRailingSchedule(project:Project):RailingScheduleRow[]{return(project.railings??[]).map(r=>({id:r.id,level:project.levels.find(l=>l.id===r.levelId)?.name??'Unassigned',length:railingLength(r),height:r.height,profile:r.profileWidth,postSpacing:r.postSpacing,posts:railingPostCount(r),approxVolume:railingApproxVolume(r)}));}
+export function railingScheduleCsv(project:Project):string{const rows=[['Mark','Storey','Length','Height','Profile width','Post spacing','Post count','Approx material volume m3'],...buildRailingSchedule(project).map(r=>[r.id,r.level,formatLength(r.length,project.units,3),formatLength(r.height,project.units,3),formatLength(r.profile,project.units,3),formatLength(r.postSpacing,project.units,3),String(r.posts),r.approxVolume.toFixed(3)])];return rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');}
