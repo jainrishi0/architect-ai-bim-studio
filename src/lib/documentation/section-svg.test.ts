@@ -11,6 +11,7 @@ describe('section vector generation',()=>{
   expect(svg).toContain('Ground Floor');
   expect(svg).toContain('<rect');
  });
+ it('shows railing elevation rails and posts in a parallel section',()=>{const p=createEmptyProject('Railing section'),level=p.levels[0].id;p.railings=[{id:'rail-cut',start:{x:0,y:0},end:{x:3,y:0},height:1.05,profileWidth:.05,postSpacing:1,baseOffset:0,levelId:level}];const svg=generateSectionSvg(p,{start:{x:0,y:.025},end:{x:4,y:.025},name:'R-A'});expect(svg).toContain('stroke="#b79a6a"');expect(svg).toContain('stroke="#8c744f"');});
  it('shows a ramp slope profile when the section follows its run',()=>{const p=createEmptyProject('Ramp section'),level=p.levels[0].id;p.ramps=[{id:'ramp-cut',position:{x:0,y:0},width:1.2,run:3,rise:.25,thickness:.15,rotation:0,levelId:level}];const svg=generateSectionSvg(p,{start:{x:0,y:.6},end:{x:4,y:.6},name:'R-R'});expect(svg).toContain('ramp-cut');expect(svg).toContain('slope 8.3%');});
  it('shows a stair profile when the section follows its run',()=>{const p=createEmptyProject('Stair section'),level=p.levels[0].id;p.stairs=[{id:'stair-cut',position:{x:0,y:0},width:1.2,run:3,rise:2.8,risers:16,rotation:0,levelId:level}];const svg=generateSectionSvg(p,{start:{x:0,y:.6},end:{x:4,y:.6},name:'S-S'});expect(svg).toContain('stair-cut');expect(svg).toContain('polyline');});
  it('shows beam section depth and cut width at the intersected station',()=>{
