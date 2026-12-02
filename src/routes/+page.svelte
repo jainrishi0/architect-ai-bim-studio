@@ -142,7 +142,7 @@
   }
   function exportPlanSheet(sheetId:string) {
     const sheet=project.sheets?.find(item=>item.id===sheetId);if(!sheet)return;
-    const svg=generatePlanSheetSvg({...project,walls,openings,rooms,furniture,dimensions,grids,wallAssemblies,finishes},sheet);
+    const svg=generatePlanSheetSvg(activeLevelProject(),sheet);
     const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-'+sheet.number+'.svg';a.click();URL.revokeObjectURL(url);status='Printable drawing sheet exported';
   }
   function createSlabFromRoom(roomId:string) {
@@ -306,13 +306,17 @@
   function newProject() {
     saveUndo();project = createEmptyProject('Untitled interior'); activeLevelId=project.levels[0].id; walls = []; openings = []; rooms = []; furniture = []; finishes=[]; slabs=[]; project.slabs=[]; wallAssemblies=[]; project.wallAssemblies=[]; dimensions=[]; project.dimensions=[]; grids=[]; project.grids=[]; project.rooms = []; project.furniture = []; project.finishes=[]; firstPoint = null; selectedId = null; status = 'New project created';
   }
+  function activeLevelProject():Project {
+    const levelWalls=walls.filter(w=>w.levelId===activeLevelId),wallIds=new Set(levelWalls.map(w=>w.id));
+    return {...project,walls:levelWalls,openings:openings.filter(o=>wallIds.has(o.wallId)),rooms:rooms.filter(r=>r.levelId===activeLevelId),furniture:furniture.filter(item=>item.levelId===activeLevelId),slabs:slabs.filter(slab=>slab.levelId===activeLevelId),dimensions:dimensions.filter(d=>d.levelId===activeLevelId),grids,wallAssemblies,finishes};
+  }
   function exportSelectedWallElevation() {
     if(!selectedId||!walls.some(w=>w.id===selectedId))return;
     const svg=generateWallElevationSvg({...project,walls,openings,wallAssemblies,finishes},selectedId);
     const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-wall-elevation.svg';a.click();URL.revokeObjectURL(url);status='Selected wall elevation SVG exported';
   }
   function exportPlanSvg() {
-    const svg=generatePlanSvg({...project,walls,openings,rooms,furniture,dimensions,grids,wallAssemblies,finishes});
+    const svg=generatePlanSvg(activeLevelProject());
     const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-plan.svg';a.click();URL.revokeObjectURL(url);status='Vector plan SVG exported';
   }
   function exportProject() {
