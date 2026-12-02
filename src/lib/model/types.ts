@@ -18,6 +18,14 @@ export interface Opening {
   height: number;
   sill: number;
 }
+export interface Room {
+  id: string;
+  name: string;
+  polygon: Point2D[];
+  area: number;
+  perimeter: number;
+  levelId: string;
+}
 export interface Level { id: string; name: string; elevation: number; }
 export interface Project {
   schemaVersion: 1;
@@ -27,6 +35,7 @@ export interface Project {
   levels: Level[];
   walls: Wall[];
   openings: Opening[];
+  rooms: Room[];
   createdAt: string;
   updatedAt: string;
 }
@@ -41,6 +50,7 @@ export function createEmptyProject(name = 'Untitled project'): Project {
     levels: [{ id: crypto.randomUUID(), name: 'Ground Floor', elevation: 0 }],
     walls: [],
     openings: [],
+    rooms: [],
     createdAt: now,
     updatedAt: now
   };
