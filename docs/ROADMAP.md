@@ -9,7 +9,8 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Add element classification/property extension points
 - [x] Add a pure project validation service for IDs, levels, wall geometry, hosted openings, rooms, furniture, and assembly references
 - [x] Add construction assembly thickness and quantity helpers
-- [x] Add schema-v1 compatibility normalization and legacy-project tests (future versioned migrations still pending)
+- [x] Add schema-v1 compatibility normalization and legacy-project tests
+- [x] Add full-model JSON import/export round-trip with migration normalization, validation warning/error confirmation and preservation of slabs, grids, assemblies and sheets (versioned migrations beyond v1 pending)
 - [x] Add editable wall assembly library, layer creation/removal, wall assignment, and thickness reconciliation (layer reorder and bulk type schedules pending)
 - [x] Add live model issue panel with severity counts and element selection (safe automated repair actions still pending)
 - [ ] Define canonical internal units and enforce them at import boundaries
@@ -23,7 +24,7 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Add persisted plan grid-axis placement, snapping, bubbles/labels, and validation (grid schedule export pending)
 - [x] Add wall endpoint/centerline snapping and L/T/X junction plus near-miss detection (automatic mitres, trim/extend, and geometry cleanup pending)
 - [x] Add room-derived floor slab objects, polygon area/volume, plan display, level-aware 3D extrusion and CSV quantity schedule
-- [x] Add optional slab void polygons; subtract void area/volume and render cut-outs in plan SVG, DXF and 3D extrusion (void editing/robust polygon containment and edge treatments pending)
+- [x] Add optional slab void polygons; subtract void area/volume and render cut-outs in plan SVG, DXF and 3D extrusion (interactive void editing, containment validation and edge treatments pending)
 - [ ] Implement roofs with slope, eaves/ridge and controlled intersections
 - [ ] Implement stairs, ramps, railings, beams, and columns as typed objects
 - [ ] Add level-aware 3D placement and vertical constraints
@@ -97,7 +98,7 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Model-derived vector plan SVG export
 - [x] Atomic validated model transaction foundation for future AI-generated edits
 
-These are implemented slices, not the full seven workstreams. The drawing system now has initial plan, wall elevation, A3 plan-sheet, DXF and diagrammatic section exports, but full section solids, multi-view sheets, PDF, line-weight/detail standards and print QA remain unfinished. The transaction API is exposed through a validated JSON batch preview/approval workflow, but no AI provider is connected and audit history is not persistent. IFC remains a semantic prototype; advanced geometry, cabinetry, lighting, circulation/accessibility analysis, import/interoperability and end-to-end QA remain unfinished.
+The latest increments also add full-project JSON import/export round-trip, a hosted opening schedule, optional slab voids with net quantities and cut-out rendering, diagrammatic section SVG, and validated model-batch approval. These are implemented slices, not the full seven workstreams. The drawing system now has initial plan, wall elevation, A3 plan-sheet, DXF and diagrammatic section exports, but full section solids, multi-view sheets, PDF, line-weight/detail standards and print QA remain unfinished. The transaction API is exposed through a validated JSON batch preview/approval workflow, but no AI provider is connected and audit history is not persistent. IFC remains a semantic prototype; advanced geometry, cabinetry, lighting, circulation/accessibility analysis, import/interoperability and end-to-end QA remain unfinished.
 
 ## Engineering gates across all phases
 
