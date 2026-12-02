@@ -66,6 +66,7 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Add an inspectable IFC entity/relationship mapping draft
 - [x] Map storeys, walls, doors, windows, spaces and furniture to candidate IFC4 entities
 - [x] Draft containment and opening-host relationships with warnings for unresolved links
+- [x] Add initial IFC4 STEP semantic writer and in-app export (geometry, schema validation and full exchange conformance still pending)
 - [ ] Implement standards-compliant IFC4 STEP serialization using a vetted library or independently validated writer
 - [ ] Add material layer sets, classifications, quantities, units, property sets and stable GlobalIds
 - [ ] Add IFC import, mapping review, round-trip tests and interoperability fixtures
