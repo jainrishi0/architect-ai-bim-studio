@@ -2,9 +2,9 @@
   import { onMount } from 'svelte';
   import * as THREE from 'three';
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-  import type { Wall, Opening, Furniture, MaterialFinish, Level, FloorSlab } from '$lib/model/types';
+  import type { Wall, Opening, Furniture, MaterialFinish, Level, FloorSlab, Column } from '$lib/model/types';
 
-  let { walls = [], openings = [], furniture = [], finishes = [], levels = [], slabs = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[]; finishes: MaterialFinish[]; levels:Level[]; slabs:FloorSlab[] } = $props();
+  let { walls = [], openings = [], furniture = [], finishes = [], levels = [], slabs = [], columns = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[]; finishes: MaterialFinish[]; levels:Level[]; slabs:FloorSlab[]; columns:Column[] } = $props();
   let host: HTMLDivElement;
   let scene: THREE.Scene;
   let camera: THREE.PerspectiveCamera;
@@ -13,6 +13,7 @@
   let wallGroup: THREE.Group;
   let furnitureGroup: THREE.Group;
   let slabGroup: THREE.Group;
+  let columnGroup: THREE.Group;
 
   function rebuildWalls() {
     if (!wallGroup) return;
@@ -65,6 +66,17 @@
       mesh.position.y=(levels.find(level=>level.id===slab.levelId)?.elevation??0)-slab.thickness;mesh.receiveShadow=true;mesh.castShadow=true;slabGroup.add(mesh);
     }
   }
+  function rebuildColumns(){
+    if(!columnGroup)return;
+    columnGroup.traverse((o:THREE.Object3D)=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach((m:THREE.Material)=>m.dispose());}});
+    columnGroup.clear();
+    for(const column of columns){
+      const level=levels.find(l=>l.id===column.levelId)?.elevation??0,finish=finishes.find(f=>f.id===column.finishId);
+      const geometry=column.shape==='circular'?new THREE.CylinderGeometry(column.width/2,column.width/2,column.height,24):new THREE.BoxGeometry(column.width,column.height,column.depth);
+      const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:finish?.colorHex??0x9d9b96,roughness:.72}));
+      mesh.position.set(column.position.x,level+column.height/2,-column.position.y);mesh.rotation.y=-column.rotation;mesh.castShadow=true;mesh.receiveShadow=true;columnGroup.add(mesh);
+    }
+  }
   function rebuildFurniture() {
     if (!furnitureGroup) return;
     furnitureGroup.traverse((o:THREE.Object3D)=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach((m:THREE.Material)=>m.dispose());}});
@@ -100,6 +112,7 @@
     wallGroup=new THREE.Group();scene.add(wallGroup);rebuildWalls();
     furnitureGroup=new THREE.Group();scene.add(furnitureGroup);rebuildFurniture();
     slabGroup=new THREE.Group();scene.add(slabGroup);rebuildSlabs();
+    columnGroup=new THREE.Group();scene.add(columnGroup);rebuildColumns();
     controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=0.07;controls.target.set(0,1,0);
     const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};
     const observer=new ResizeObserver(resize);observer.observe(host);resize();
@@ -109,9 +122,10 @@
   $effect(() => { walls; openings; finishes; if(wallGroup) rebuildWalls(); });
   $effect(() => { furniture; if(furnitureGroup) rebuildFurniture(); });
   $effect(() => { slabs; levels; finishes; if(slabGroup) rebuildSlabs(); });
+  $effect(() => { columns; levels; finishes; if(columnGroup) rebuildColumns(); });
 </script>
 <div class="viewport" bind:this={host} aria-label="Interactive 3D building model">
-  {#if walls.length===0}<div class="hint">3D MODEL · Add walls in Floor Plan to build the model</div>{:else}<div class="count">{walls.length} WALLS · {openings.length} OPENINGS · {furniture.length} FURNITURE · ORBIT / PAN / ZOOM</div>{/if}
+  {#if walls.length===0}<div class="hint">3D MODEL · Add walls in Floor Plan to build the model</div>{:else}<div class="count">{walls.length} WALLS · {openings.length} OPENINGS · {columns.length} COLUMNS · {furniture.length} FURNITURE · ORBIT / PAN / ZOOM</div>{/if}
 </div>
 <style>
 .viewport{position:absolute;inset:0;overflow:hidden;background:#14151a}
