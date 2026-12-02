@@ -80,6 +80,7 @@
   }
   let status = 'Click once to start a wall, then click to finish';
   let canvas: SVGSVGElement;
+  let importFileInput: HTMLInputElement;
 
   const worldToSvg = (p: Point2D) => ({ x: 600 + p.x * zoom, y: 360 - p.y * zoom });
   function eventPoint(event: MouseEvent): Point2D {
@@ -360,8 +361,21 @@
     const svg=generatePlanSvg(activeLevelProject());
     const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-plan.svg';a.click();URL.revokeObjectURL(url);status='Vector plan SVG exported';
   }
+  function triggerProjectImport(){importFileInput?.click();}
+  async function importProjectFile(event:Event){
+    const input=event.currentTarget as HTMLInputElement,file=input.files?.[0];if(!file)return;
+    try{
+      const raw=JSON.parse(await file.text()),data=migrateProjectData(raw);
+      if(!data)throw new Error('Unsupported project schema or invalid JSON structure.');
+      const issues=validateProject(data),errors=issues.filter(issue=>issue.severity==='error');
+      if(errors.length&&!confirm('Imported model has '+errors.length+' validation error(s). Load it for repair?\n'+errors.slice(0,5).map(i=>i.message).join('\n')))return;
+      saveUndo();project=data;walls=data.walls;openings=data.openings??[];rooms=data.rooms??[];furniture=data.furniture??[];finishes=data.finishes??[];slabs=data.slabs??[];dimensions=data.dimensions??[];grids=data.grids??[];wallAssemblies=data.wallAssemblies??[];activeLevelId=data.levels[0]?.id??'';selectedId=null;firstPoint=null;
+      status='Project imported · '+issues.length+' validation issue(s) · '+file.name;
+    }catch(error){status='Project import failed · '+(error instanceof Error?error.message:'file read/parse error');}
+    finally{input.value='';}
+  }
   function exportProject() {
-    const payload = { ...project, walls, openings, rooms, furniture, finishes, dimensions, updatedAt: new Date().toISOString() };
+    const payload = { ...project, walls, openings, rooms, furniture, finishes, slabs, dimensions, grids, wallAssemblies, updatedAt: new Date().toISOString() };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = 'architect-ai-project.json'; a.click(); URL.revokeObjectURL(url);
@@ -402,7 +416,7 @@
   <header class="bar">
     <a class="brand" href="/" aria-label="Architect AI BIM Studio"><span class="logo">A<span>.</span></span><span><b>ARCHITECT AI</b><small>BIM STUDIO</small></span></a>
     <div class="project-name"><span class="green"></span><input aria-label="Project name" bind:value={project.name} /><small>LOCAL PROJECT</small></div>
-    <div class="head-actions"><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="quiet" onclick={exportPlanDxf}>Plan DXF ↗</button><button class="quiet" onclick={exportSectionSvg}>Section SVG ↗</button><button class="quiet" onclick={exportOpeningSchedule}>Openings CSV ↗</button><button class="quiet" onclick={runValidatedModelBatch}>Model batch ↗</button><button class="quiet" onclick={exportIfc}>IFC4 ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
+    <div class="head-actions"><input bind:this={importFileInput} type="file" accept=".json,application/json" onchange={importProjectFile} hidden/><button class="quiet" onclick={triggerProjectImport}>Import JSON ↗</button><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="quiet" onclick={exportPlanDxf}>Plan DXF ↗</button><button class="quiet" onclick={exportSectionSvg}>Section SVG ↗</button><button class="quiet" onclick={exportOpeningSchedule}>Openings CSV ↗</button><button class="quiet" onclick={runValidatedModelBatch}>Model batch ↗</button><button class="quiet" onclick={exportIfc}>IFC4 ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
   </header>
 
   <div class="layout">
@@ -562,7 +576,7 @@
             <div class="finish-row"><b>{row.surface} · {row.finish.name}</b><small>{row.elementCount} rooms · {row.netArea.toFixed(2)} m² net</small><small>Order: {row.orderQuantity.toFixed(2)} {row.unit} · {row.finish.wastePercent??0}% waste</small>{#if row.estimatedCost!==null}<small>Estimate: ₹{row.estimatedCost.toLocaleString('en-IN',{maximumFractionDigits:2})}</small>{/if}</div>
           {/each}<button class="schedule-export" onclick={exportRoomFinishSchedule}>Export room finishes CSV ↗</button>{/if}</div>
       <div class="panel-title right-title">MATERIAL TAKEOFF <span>{finishTakeoff.length}</span></div><div class="finish-list">{#if finishTakeoff.length===0}<small>Assign wall finishes to calculate net area, waste allowance and estimated procurement cost.</small>{:else}{#each finishTakeoff as row}<div class="finish-row"><b>{row.finish.name}</b><small>{row.elementCount} walls · {row.netArea.toFixed(2)} m² net</small><small>Order: {row.orderQuantity.toFixed(row.unit==='m²'?2:0)} {row.unit} · {row.finish.wastePercent??0}% waste</small>{#if row.estimatedCost!==null}<small>Estimate: ₹{row.estimatedCost.toLocaleString('en-IN',{maximumFractionDigits:2})}</small>{/if}</div>{/each}<button class="schedule-export" onclick={exportFinishSchedule}>Export finish schedule CSV ↗</button>{/if}</div><div class="panel-title right-title">MATERIAL LIBRARY <span>{finishes.length}</span></div><div class="finish-editor"><input placeholder="Material / finish name" bind:value={finishDraftName}/><div class="finish-editor-row"><select bind:value={finishDraftCategory}><option value="wall">Wall</option><option value="floor">Floor</option><option value="ceiling">Ceiling</option><option value="furniture">Furniture</option><option value="other">Other</option></select><input type="color" aria-label="Material color" bind:value={finishDraftColor}/></div><div class="finish-editor-row"><select bind:value={finishDraftUnit}><option value="m²">m²</option><option value="m">Linear m</option><option value="piece">Piece</option></select><input type="number" min="0" step=".5" aria-label="Waste percent" bind:value={finishDraftWaste} placeholder="Waste %"/></div><div class="finish-editor-row"><input type="number" min=".001" step=".1" aria-label="Coverage per unit" bind:value={finishDraftCoverage} placeholder="Coverage"/><input type="number" min="0" step="10" aria-label="Unit cost in INR" bind:value={finishDraftCost} placeholder="₹ per unit"/></div><button onclick={addFinishFromLibrary}>＋ Add material</button>{#each finishes as finish}<div class="library-finish"><span style={`background:${finish.colorHex}`}></span><div><b>{finish.name}</b><small>{finish.category} · {finish.unitCost?'₹'+finish.unitCost+'/'+finish.unit:'cost not set'}</small></div><button aria-label={`Delete ${finish.name}`} onclick={()=>deleteFinish(finish.id)}>×</button></div>{/each}</div>
-      <div class="right-footer"><button onclick={newProject}>＋ New project</button><button onclick={exportProject}>⇩ Export JSON</button></div>
+      <div class="right-footer"><button onclick={newProject}>＋ New project</button><button onclick={triggerProjectImport}>⇧ Import JSON</button><button onclick={exportProject}>⇩ Export JSON</button></div>
     </aside>
   </div>
 </div>
