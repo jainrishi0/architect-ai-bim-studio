@@ -11,6 +11,7 @@
   import { checkFurnitureOverlaps } from '$lib/geometry/coordination';
   import { migrateProjectData } from '$lib/model/migrations';
   import { gridLabelPosition } from '$lib/geometry/grids';
+  import { buildAssemblyTakeoff } from '$lib/geometry/assembly-takeoff';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
 
@@ -163,9 +164,15 @@
     for (const [surface, takeoff] of [['Floor', floorTakeoff], ['Ceiling', ceilingTakeoff]] as const) for (const row of takeoff) rows.push([surface,row.finish.name,String(row.elementCount),row.netArea.toFixed(2),row.orderQuantity.toFixed(2),row.unit,String(row.finish.wastePercent??0),String(row.finish.unitCost??''),row.estimatedCost==null?'':row.estimatedCost.toFixed(2)]);
     const csv=rows.map(row=>row.map(value=>'\"'+value.replaceAll('\"','\"\"')+'\"').join(',')).join('\\n'); const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='architect-ai-room-finish-schedule.csv'; a.click(); URL.revokeObjectURL(url); status='Room finish schedule exported';
   }
+  $: assemblyTakeoff = buildAssemblyTakeoff({ ...project, walls, openings, wallAssemblies, finishes });
   $: modelIssues = [...validateProject({ ...project, walls, openings, rooms, furniture, finishes }), ...checkFurnitureOverlaps(furniture)];
   $: modelErrorCount = modelIssues.filter(issue => issue.severity === 'error').length;
   $: modelWarningCount = modelIssues.filter(issue => issue.severity === 'warning').length;
+  function exportAssemblyTakeoff() {
+    const rows=[['Assembly','Layer','Material','Thickness m','Net area m2','Order area m2','Volume m3','Waste %'],...assemblyTakeoff.map(r=>[r.assemblyName,r.layerName,r.material,r.thickness.toFixed(3),r.netArea.toFixed(2),r.orderArea.toFixed(2),r.volume.toFixed(3),String(r.wastePercent)])];
+    const csv=rows.map(row=>row.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(',')).join('\n');
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-assembly-takeoff.csv';a.click();URL.revokeObjectURL(url);status='Layered assembly takeoff exported';
+  }
   function inspectIssue(elementId?: string) { if (!elementId) return; selectedId = elementId; tool = 'select'; status = 'Issue element selected · inspect properties and correct the model'; }
   function detectRoomBoundaries() {
     saveUndo();
@@ -411,6 +418,7 @@
           </div>
         {/each}
       </div>
+      <div class="panel-title right-title">ASSEMBLY TAKEOFF <span>{assemblyTakeoff.length}</span></div><div class="finish-list">{#if assemblyTakeoff.length===0}<small>Assign a layered wall assembly to generate net material area and layer volume quantities.</small>{:else}{#each assemblyTakeoff as row (row.assemblyId+'-'+row.layerId)}<div class="finish-row"><b>{row.assemblyName} · {row.layerName}</b><small>{row.material} · {(row.thickness*1000).toFixed(0)} mm</small><small>Net {row.netArea.toFixed(2)} m² · order {row.orderArea.toFixed(2)} m²</small><small>Volume {row.volume.toFixed(3)} m³ · {row.wastePercent}% waste</small></div>{/each}<button class="schedule-export" onclick={exportAssemblyTakeoff}>Export layered takeoff CSV ↗</button>{/if}</div>
       <div class="panel-title right-title">MODEL CHECK <span>{modelIssues.length}</span></div>
       <div class="validation-panel">
         <div class="validation-summary"><span class:has-errors={modelErrorCount>0} class:clean={modelErrorCount===0}>{modelErrorCount} errors</span><span>{modelWarningCount} warnings</span><button onclick={()=>status=modelIssues.length?'Model checks refreshed':'Model integrity check passed'}>Refresh</button></div>
