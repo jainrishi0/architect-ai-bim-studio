@@ -39,7 +39,8 @@
   import { columnScheduleCsv } from '$lib/geometry/column-schedule';
   import { buildCabinetAssembly, cabinetSpecFromFurniture } from '$lib/geometry/cabinetry';
   import { generateCeilingLightLayout } from '$lib/geometry/lighting';
-  import { evaluateProjectAccessibility, checkTurningSpace, type AccessibilityRuleSet } from '$lib/geometry/accessibility';
+  import { evaluateProjectAccessibility, checkTurningSpace, planAccessibleRoute, type AccessibilityRuleSet } from '$lib/geometry/accessibility';
+  import { routeCirculation, type CirculationRouteResult } from '$lib/geometry/circulation';
   import { appendAuditEntry, auditHistoryCsv, parseAuditHistory, type AuditSource } from '$lib/model/audit-log';
   import { parseProjectJson, serializeProjectJson } from '$lib/model/project-io';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
@@ -77,6 +78,12 @@
   let rcpFixtureLumens = 1600;
   let accessibilityRules: AccessibilityRuleSet = { minimumDoorClearWidth: 0.9, minimumRouteClearWidth: 1.2, minimumTreadDepth: 0.28, maximumRiserHeight: 0.18, maximumRampSlope: 1/12, maximumRampRiseBetweenLandings: 0.75, turningCircleDiameter: 1.5 };
   let turningSpaceResult: string | null = null;
+  let circulationStartX = 0.5;
+  let circulationStartY = 0.5;
+  let circulationEndX = 3.5;
+  let circulationEndY = 0.5;
+  let circulationRoute: CirculationRouteResult | null = null;
+  let circulationRouteRoomId: string | null = null;
   let aiProvider: 'openai' | 'anthropic' = 'openai';
   let aiBusy = false;
   let auditLog = [] as ReturnType<typeof parseAuditHistory>;
@@ -319,6 +326,24 @@
     if (!Number.isFinite(value) || value <= 0) { status='Accessibility threshold must be a positive finite value'; return; }
     accessibilityRules={...accessibilityRules,[key]:value};
   }
+  function runSelectedRoomCirculation(room: Room) {
+    try {
+      const obstacles=furniture.filter(item=>item.levelId===room.levelId).map(item=>({id:item.id,polygon:furnitureFootprint({...item,parameters:item.parameters??{}})}));
+      const result=planAccessibleRoute({start:{x:circulationStartX,y:circulationStartY},end:{x:circulationEndX,y:circulationEndY},
+        clearWidth:accessibilityRules.minimumRouteClearWidth,cellSize:.05,boundary:room.polygon,obstacles},accessibilityRules);
+      circulationRoute=result.route;circulationRouteRoomId=room.id;
+      status=result.route.status==='routed'?'Circulation route generated · '+result.route.length.toFixed(2)+' m · clear width '+result.route.clearWidth.toFixed(2)+' m':'No route fits the configured clear width';
+    } catch(error) { circulationRoute=null;circulationRouteRoomId=room.id;status='Circulation route unavailable · '+(error instanceof Error?error.message:'invalid route inputs'); }
+  }
+  function exportSelectedRoomCirculation(room: Room) {
+    if(!circulationRoute||circulationRouteRoomId!==room.id)return;
+    const rows:(string|number)[][]=[['Route status','Room','Length m','Clear width m','Visited cells'],
+      [circulationRoute.status,room.name,circulationRoute.length.toFixed(3),circulationRoute.clearWidth,circulationRoute.visitedCells],
+      ['Point','X m','Y m']];
+    circulationRoute.points.forEach((point,index)=>rows.push([index+1,point.x.toFixed(3),point.y.toFixed(3)]));
+    downloadCsv('architect-ai-'+room.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-circulation-route.csv',rows);
+    status='Circulation route CSV exported';
+  }
   function checkSelectedRoomTurningSpace(room: Room) {
     const center=room.polygon.reduce((sum,point)=>({x:sum.x+point.x/room.polygon.length,y:sum.y+point.y/room.polygon.length}),{x:0,y:0});
     const obstacles=furniture.filter(item=>item.levelId===room.levelId).map(item=>({id:item.id,polygon:furnitureFootprint({...item,parameters:item.parameters??{}})}));
@@ -542,6 +567,7 @@
   $: railingSvg = visibleRailings.map(railing=>({...railing,fp:railingFootprint(railing).map(p=>worldToSvg(p))}));
   $: visibleRoofs = roofs.filter(roof=>roof.levelId===activeLevelId);
   $: roofSvg = visibleRoofs.map(roof=>({...roof,fp:roof.polygon.map(p=>worldToSvg(p))}));
+  $: circulationSvg = circulationRoute&&circulationRoute.status==='routed'&&rooms.some(room=>room.id===circulationRouteRoomId&&room.levelId===activeLevelId)?circulationRoute.points.map(worldToSvg):[];
   $: wallSvg = visibleWalls.map(w => ({ ...w, a: worldToSvg(w.start), b: worldToSvg(w.end) }));
   $: dimensionSvg = dimensions.filter(d=>d.levelId===activeLevelId).map(d => ({ ...d, a: worldToSvg(d.start), b: worldToSvg(d.end), line: dimensionLinePoints(d), label: formatLength(measuredDimension(d), project.units, d.precision ?? 2) }));
   $: gridSvg = grids.map(g => ({...g,a:worldToSvg(g.start),b:worldToSvg(g.end),label:worldToSvg(gridLabelPosition(g))}));
@@ -610,6 +636,7 @@
           <line x1="0" y1="360" x2="1200" y2="360" stroke="#6c4d3c" stroke-opacity=".55" stroke-width="1"/><line x1="600" y1="0" x2="600" y2="720" stroke="#4a6074" stroke-opacity=".5" stroke-width="1"/>
           <g transform="translate(600 360)"><text x="12" y="-10" fill="#a27d5c" font-size="10">X</text><text x="10" y="22" fill="#7593ac" font-size="10">Y</text></g>
           {#each slabs.filter(slab=>slab.levelId===activeLevelId) as slab (slab.id)}<polygon points={slab.polygon.map(p=>{const q=worldToSvg(p);return q.x+','+q.y;}).join(' ')} fill={finishes.find(f=>f.id===slab.finishId)?.colorHex??'#c8c0b2'} fill-opacity=".48" stroke={selectedId===slab.id?'#e5bd7d':'#a39a8b'} stroke-width="2" onclick={(event)=>{event.stopPropagation();selectedId=slab.id;tool='select';status=slab.name+' selected';}}/>{/each}
+          {#if circulationSvg.length>1}<polyline points={circulationSvg.map(p=>p.x+','+p.y).join(' ')} fill="none" stroke="#e4bd7d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 5" pointer-events="none"/>{#each circulationSvg as point,i}<circle cx={point.x} cy={point.y} r={i===0||i===circulationSvg.length-1?7:3} fill="#e4bd7d" pointer-events="none"/>{/each}{/if}
           {#each roofSvg as roof (roof.id)}<polygon points={roof.fp.map(p=>p.x+','+p.y).join(' ')} fill={selectedId===roof.id?'#e5bd7d':'#8b8d9c'} fill-opacity=".35" stroke="#aaaabd" stroke-width="2" onclick={(event)=>{event.stopPropagation();selectedId=roof.id;tool='select';status='Roof selected';}}/>{/each}
           {#each railingSvg as railing (railing.id)}<polygon points={railing.fp.map(p=>p.x+','+p.y).join(' ')} fill={selectedId===railing.id?'#e5bd7d':'#c3a77c'} fill-opacity=".75" stroke="#c9a66b" stroke-width="1.5" onclick={(event)=>{event.stopPropagation();selectedId=railing.id;tool='select';status='Railing selected';}}/>{/each}
           {#each rampSvg as ramp (ramp.id)}<polygon points={ramp.fp.map(p=>p.x+','+p.y).join(' ')} fill={selectedId===ramp.id?'#e5bd7d':'#7d9f9b'} fill-opacity=".65" stroke="#c9d7d2" stroke-width="1.5" onclick={(event)=>{event.stopPropagation();selectedId=ramp.id;tool='select';status='Ramp selected';}}/>{/each}
@@ -680,6 +707,7 @@
         {:else if selectedId && rooms.find(room => room.id === selectedId)}
           {@const selectedRoom = rooms.find(room => room.id === selectedId)!}
           <div class="properties-grid"><div><small>Room</small><b>{selectedRoom.name}</b></div><div><small>Area</small><b>{selectedRoom.area.toFixed(2)} m²</b></div><div><small>Perimeter</small><b>{selectedRoom.perimeter.toFixed(2)} m</b></div><div><small>Room ID</small><b class="id">{selectedRoom.id.slice(0,8).toUpperCase()}</b></div></div>
+          <div class="room-rcp circulation-controls"><label>Route start X · m<input type="number" step=".05" bind:value={circulationStartX}/></label><label>Route start Y · m<input type="number" step=".05" bind:value={circulationStartY}/></label><label>Route end X · m<input type="number" step=".05" bind:value={circulationEndX}/></label><label>Route end Y · m<input type="number" step=".05" bind:value={circulationEndY}/></label><button class="schedule-export" onclick={()=>runSelectedRoomCirculation(selectedRoom)}>Find clear-width route ↗</button>{#if circulationRoute&&circulationRouteRoomId===selectedRoom.id}<small>Route: {circulationRoute.status} · {circulationRoute.length.toFixed(2)} m · {circulationRoute.points.length} waypoints · {circulationRoute.visitedCells} cells</small><button class="schedule-export" onclick={()=>exportSelectedRoomCirculation(selectedRoom)} disabled={circulationRoute.status!=='routed'}>Export route CSV ↗</button>{/if}</div>
           <div class="room-rcp"><label>Target illuminance · lux<input type="number" min="50" max="2000" step="25" bind:value={rcpTargetLux}/></label><label>Fixture output · lumens<input type="number" min="100" step="100" bind:value={rcpFixtureLumens}/></label><button class="schedule-export" onclick={()=>exportRoomCeilingLayout(selectedRoom)}>Generate reflected-ceiling layout CSV ↗</button><button class="schedule-export" onclick={()=>checkSelectedRoomTurningSpace(selectedRoom)}>Check turning circle at room centre</button>{#if turningSpaceResult}<small>{turningSpaceResult}</small>{/if}<small>Preliminary lumen-method layout only. Confirm photometry, spacing, emergency lighting and reflected-ceiling coordination.</small></div>
           <button class="schedule-export" onclick={()=>createSlabFromRoom(selectedRoom.id)}>＋ Create floor slab from room</button><div class="room-finish-assignment"><label>Floor finish<select value={selectedRoom.floorFinishId??''} onchange={(event)=>assignRoomFinish(selectedRoom.id,'floor',event.currentTarget.value)}><option value="">Unassigned</option>{#each finishes.filter(f=>f.category==='floor') as finish}<option value={finish.id}>{finish.name}</option>{/each}</select></label><label>Ceiling finish<select value={selectedRoom.ceilingFinishId??''} onchange={(event)=>assignRoomFinish(selectedRoom.id,'ceiling',event.currentTarget.value)}><option value="">Unassigned</option>{#each finishes.filter(f=>f.category==='ceiling') as finish}<option value={finish.id}>{finish.name}</option>{/each}</select></label></div>
         {:else if selectedId && walls.find(w => w.id === selectedId)}
