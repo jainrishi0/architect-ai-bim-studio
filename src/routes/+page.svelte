@@ -30,6 +30,7 @@
   import { beamFootprint } from '$lib/geometry/beams';
   import { stairFootprint } from '$lib/geometry/stairs';
   import { beamScheduleCsv } from '$lib/geometry/beam-schedule';
+  import { stairScheduleCsv } from '$lib/geometry/stair-schedule';
   import { columnScheduleCsv } from '$lib/geometry/column-schedule';
   import { parseProjectJson, serializeProjectJson } from '$lib/model/project-io';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
@@ -237,6 +238,7 @@
     const csv=rows.map(row=>row.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(',')).join('\n');
     const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-room-schedule.csv';a.click();URL.revokeObjectURL(url);status='Room schedule exported';
   }
+  function exportStairSchedule(){const csv=stairScheduleCsv({...project,stairs});const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-stair-schedule.csv';a.click();URL.revokeObjectURL(url);status='Stair schedule exported · riser/tread data included';}
   function exportBeamSchedule(){const csv=beamScheduleCsv({...project,beams});const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-beam-schedule.csv';a.click();URL.revokeObjectURL(url);status='Structural beam schedule exported';}
   function exportColumnSchedule(){
     const csv=columnScheduleCsv({...project,columns});const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-column-schedule.csv';a.click();URL.revokeObjectURL(url);status='Structural column schedule exported';
@@ -444,7 +446,7 @@
   <header class="bar">
     <a class="brand" href="/" aria-label="Architect AI BIM Studio"><span class="logo">A<span>.</span></span><span><b>ARCHITECT AI</b><small>BIM STUDIO</small></span></a>
     <div class="project-name"><span class="green"></span><input aria-label="Project name" bind:value={project.name} /><small>LOCAL PROJECT</small></div>
-    <div class="head-actions"><input bind:this={importFileInput} type="file" accept=".json,application/json" onchange={importProjectFile} hidden/><button class="quiet" onclick={triggerProjectImport}>Import JSON ↗</button><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="quiet" onclick={exportPlanDxf}>Plan DXF ↗</button><button class="quiet" onclick={exportSectionSvg}>Section SVG ↗</button><button class="quiet" onclick={exportOpeningSchedule}>Openings CSV ↗</button><button class="quiet" onclick={exportColumnSchedule}>Columns CSV ↗</button><button class="quiet" onclick={exportBeamSchedule}>Beams CSV ↗</button><button class="quiet" onclick={runValidatedModelBatch}>Model batch ↗</button><button class="quiet" onclick={exportIfc}>IFC4 ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
+    <div class="head-actions"><input bind:this={importFileInput} type="file" accept=".json,application/json" onchange={importProjectFile} hidden/><button class="quiet" onclick={triggerProjectImport}>Import JSON ↗</button><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="quiet" onclick={exportPlanDxf}>Plan DXF ↗</button><button class="quiet" onclick={exportSectionSvg}>Section SVG ↗</button><button class="quiet" onclick={exportOpeningSchedule}>Openings CSV ↗</button><button class="quiet" onclick={exportColumnSchedule}>Columns CSV ↗</button><button class="quiet" onclick={exportBeamSchedule}>Beams CSV ↗</button><button class="quiet" onclick={exportStairSchedule}>Stairs CSV ↗</button><button class="quiet" onclick={runValidatedModelBatch}>Model batch ↗</button><button class="quiet" onclick={exportIfc}>IFC4 ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
   </header>
 
   <div class="layout">
