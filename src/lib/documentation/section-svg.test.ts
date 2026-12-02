@@ -11,6 +11,12 @@ describe('section vector generation',()=>{
   expect(svg).toContain('Ground Floor');
   expect(svg).toContain('<rect');
  });
+ it('cuts a slab profile while preserving a stairwell void gap',()=>{
+  const p=createEmptyProject('Slab section'),level=p.levels[0].id;
+  p.slabs=[{id:'slab-cut',name:'Floor plate',polygon:[{x:0,y:0},{x:4,y:0},{x:4,y:3},{x:0,y:3}],holes:[[{x:1,y:1},{x:3,y:1},{x:3,y:2},{x:1,y:2}]],thickness:.2,levelId:level}];
+  const svg=generateSectionSvg(p,{start:{x:0,y:1.5},end:{x:4,y:1.5}});
+  expect((svg.match(/fill="#c5bcae"/g)??[]).length).toBe(2);
+ });
  it('rejects zero-length section cuts',()=>{
   const p=createEmptyProject();
   expect(()=>generateSectionSvg(p,{start:{x:1,y:1},end:{x:1,y:1}})).toThrow(/non-zero/);
