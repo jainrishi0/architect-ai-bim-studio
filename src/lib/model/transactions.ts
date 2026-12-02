@@ -1,4 +1,4 @@
-import type { Project, Wall, Furniture, Opening, Room, FloorSlab, Column, Beam, Stair } from './types';
+import type { Project, Wall, Furniture, Opening, Room, FloorSlab, Column, Beam, Stair, Ramp } from './types';
 import { validateProject, type ModelIssue } from './validate';
 
 export type ModelCommand =
@@ -11,6 +11,9 @@ export type ModelCommand =
   | { type:'add-room'; room:Room }
   | { type:'update-room'; roomId:string; patch:Partial<Pick<Room,'name'|'polygon'|'levelId'|'floorFinishId'|'ceilingFinishId'|'wallFinishId'|'properties'>> }
   | { type:'delete-room'; roomId:string }
+  | { type:'add-ramp'; ramp:Ramp }
+  | { type:'update-ramp'; rampId:string; patch:Partial<Pick<Ramp,'position'|'width'|'run'|'rise'|'thickness'|'rotation'|'levelId'|'finishId'|'properties'>> }
+  | { type:'delete-ramp'; rampId:string }
   | { type:'add-stair'; stair:Stair }
   | { type:'update-stair'; stairId:string; patch:Partial<Pick<Stair,'position'|'width'|'run'|'rise'|'risers'|'rotation'|'levelId'|'finishId'|'properties'>> }
   | { type:'delete-stair'; stairId:string }
@@ -72,6 +75,16 @@ export function applyModelTransaction(project:Project,commands:ModelCommand[]):M
       case 'delete-room':
         if(!draft.rooms.some(r=>r.id===command.roomId))throw new ModelTransactionError('Target room was not found.');
         draft.rooms=draft.rooms.filter(r=>r.id!==command.roomId);changed.add(command.roomId);break;
+      case 'add-ramp':
+        if((draft.ramps??[]).some(r=>r.id===command.ramp.id))throw new ModelTransactionError('Ramp ID already exists.');
+        draft.ramps=[...(draft.ramps??[]),structuredClone(command.ramp)];changed.add(command.ramp.id);break;
+      case 'update-ramp':{
+        const ramp=draft.ramps?.find(r=>r.id===command.rampId);if(!ramp)throw new ModelTransactionError('Target ramp was not found.');
+        Object.assign(ramp,structuredClone(command.patch));changed.add(command.rampId);break;
+      }
+      case 'delete-ramp':
+        if(!(draft.ramps??[]).some(r=>r.id===command.rampId))throw new ModelTransactionError('Target ramp was not found.');
+        draft.ramps=(draft.ramps??[]).filter(r=>r.id!==command.rampId);changed.add(command.rampId);break;
       case 'add-stair':
         if((draft.stairs??[]).some(st=>st.id===command.stair.id))throw new ModelTransactionError('Stair ID already exists.');
         draft.stairs=[...(draft.stairs??[]),structuredClone(command.stair)];changed.add(command.stair.id);break;
