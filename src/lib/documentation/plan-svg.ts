@@ -1,5 +1,6 @@
 import type { Project, Point2D } from '../model/types';
 import { distance } from '../geometry/measure';
+import { formatLength } from '../geometry/length-format';
 import { furnitureFootprint } from '../geometry/furniture';
 
 const escapeXml=(v:unknown)=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -31,7 +32,7 @@ export function generatePlanSvg(project:Project):string {
     draw(cursor,len);
   }
   for(const item of project.furniture)out.push('<polygon points="'+furnitureFootprint(item).map(xy).join(' ')+'" fill="#d6cdbf" fill-opacity=".65" stroke="#776957" stroke-width=".012"/>');
-  for(const dim of project.dimensions??[]){const length=distance(dim.start,dim.end).toFixed(dim.precision??2);out.push('<line x1="'+X(dim.start.x)+'" y1="'+Y(dim.start.y)+'" x2="'+X(dim.end.x)+'" y2="'+Y(dim.end.y)+'" stroke="#426d82" stroke-width=".008"/><text x="'+((X(dim.start.x)+X(dim.end.x))/2)+'" y="'+((Y(dim.start.y)+Y(dim.end.y))/2-.04)+'" text-anchor="middle" font-size=".10" fill="#426d82">'+escapeXml(dim.prefix??'')+length+' m'+escapeXml(dim.suffix??'')+'</text>');}
+  for(const dim of project.dimensions??[]){const length=distance(dim.start,dim.end).toFixed(dim.precision??2);out.push('<line x1="'+X(dim.start.x)+'" y1="'+Y(dim.start.y)+'" x2="'+X(dim.end.x)+'" y2="'+Y(dim.end.y)+'" stroke="#426d82" stroke-width=".008"/><text x="'+((X(dim.start.x)+X(dim.end.x))/2)+'" y="'+((Y(dim.start.y)+Y(dim.end.y))/2-.04)+'" text-anchor="middle" font-size=".10" fill="#426d82">'+escapeXml(dim.prefix??'')+escapeXml(formatLength(distance(dim.start,dim.end),project.units,dim.precision??2))+escapeXml(dim.suffix??'')+'</text>');}
   for(const room of project.rooms){const center=room.polygon.reduce((a,p)=>({x:a.x+p.x/room.polygon.length,y:a.y+p.y/room.polygon.length}),{x:0,y:0});out.push('<text x="'+X(center.x)+'" y="'+Y(center.y)+'" text-anchor="middle" font-size=".14" fill="#333">'+escapeXml(room.name)+' - '+room.area.toFixed(2)+' m2</text>');}
   out.push('<text x="'+pad+'" y="'+(height-pad*.3)+'" font-size=".12" fill="#555">'+escapeXml(project.name)+' | Model-derived plan | SVG</text></svg>');
   return out.join('\n');
