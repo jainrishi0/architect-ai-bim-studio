@@ -11,6 +11,7 @@ describe('section vector generation',()=>{
   expect(svg).toContain('Ground Floor');
   expect(svg).toContain('<rect');
  });
+ it('shows a stair profile when the section follows its run',()=>{const p=createEmptyProject('Stair section'),level=p.levels[0].id;p.stairs=[{id:'stair-cut',position:{x:0,y:0},width:1.2,run:3,rise:2.8,risers:16,rotation:0,levelId:level}];const svg=generateSectionSvg(p,{start:{x:0,y:.6},end:{x:4,y:.6},name:'S-S'});expect(svg).toContain('stair-cut');expect(svg).toContain('polyline');});
  it('shows beam section depth and cut width at the intersected station',()=>{
   const p=createEmptyProject('Beam section'),level=p.levels[0].id;
   p.beams=[{id:'beam-cut',start:{x:2,y:-2},end:{x:2,y:2},width:.25,depth:.4,levelId:level,elevationOffset:2.6}];
