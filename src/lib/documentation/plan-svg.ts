@@ -5,6 +5,7 @@ import { furnitureFootprint } from '../geometry/furniture';
 import { columnFootprint } from '../geometry/columns';
 import { beamFootprint } from '../geometry/beams';
 import { stairFootprint } from '../geometry/stairs';
+import { buildStairAssemblyGeometry, stairAssemblyFootprints } from '../geometry/stair-layouts';
 import { rampFootprint } from '../geometry/ramps';
 import { railingFootprint } from '../geometry/railings';
 import { mepDeviceFootprint, mepRunFootprint } from '../geometry/mep';
@@ -21,7 +22,7 @@ export function generatePlanSvg(project:Project):string {
   project.furniture.forEach(f=>points.push(...furnitureFootprint({...f,parameters:f.parameters??{}})));
   (project.columns??[]).forEach(c=>points.push(...columnFootprint(c)));
   (project.beams??[]).forEach(b=>points.push(...beamFootprint(b)));
-  (project.stairs??[]).forEach(st=>points.push(...stairFootprint(st)));
+  (project.stairs??[]).forEach(st=>points.push(...stairAssemblyFootprints(st).flat()));
   (project.ramps??[]).forEach(r=>points.push(...rampFootprint(r)));
   (project.railings??[]).forEach(r=>points.push(...railingFootprint(r)));
   (project.roofs??[]).forEach(r=>points.push(...r.polygon));
@@ -55,7 +56,14 @@ export function generatePlanSvg(project:Project):string {
   for(const roof of project.roofs??[])out.push('<polygon points="'+roof.polygon.map(xy).join(' ')+'" fill="#8b8d9c" fill-opacity=".25" stroke="#77798a" stroke-width=".02"/>');
   for(const run of project.mepRuns??[])out.push('<polygon points="'+mepRunFootprint(run).map(xy).join(' ')+'" fill="'+(run.system==='hvac'?'#4f8497':run.system==='plumbing'?'#4f9da8':run.system==='electrical'?'#b18a50':run.system==='fire-protection'?'#b75d58':'#8b7ab5')+'" fill-opacity=".55" stroke="#33434b" stroke-width=".012"><title>'+escapeXml(run.name)+' · '+escapeXml(run.kind)+'</title></polygon>');
   for(const device of project.mepDevices??[])out.push('<polygon points="'+mepDeviceFootprint(device).map(xy).join(' ')+'" fill="#7e9b9d" fill-opacity=".7" stroke="#34535a" stroke-width=".018"><title>'+escapeXml(device.name)+' · '+escapeXml(device.kind)+'</title></polygon>');
-  for(const stair of project.stairs??[]){const fp=stairFootprint(stair);out.push('<polygon points="'+fp.map(xy).join(' ')+'" fill="#b7b2a8" fill-opacity=".55" stroke="#77736a" stroke-width=".02"/>');for(let i=0;i<stair.risers;i++){const t=i/stair.risers,c=Math.cos(stair.rotation),sn=Math.sin(stair.rotation),a={x:stair.position.x+stair.run*t*c,y:stair.position.y+stair.run*t*sn},b={x:a.x-stair.width*sn,y:a.y+stair.width*c};out.push('<line x1="'+X(a.x)+'" y1="'+Y(a.y)+'" x2="'+X(b.x)+'" y2="'+Y(b.y)+'" stroke="#77736a" stroke-width=".012"/>');}}
+  for(const stair of project.stairs??[]){
+    const geometry=buildStairAssemblyGeometry(stair);
+    for(const flight of geometry.flights){
+      out.push('<polygon points="'+flight.footprint.map(xy).join(' ')+'" fill="#b7b2a8" fill-opacity=".55" stroke="#77736a" stroke-width=".02"/>');
+      for(const tread of flight.treads){const a=tread.polygon[1],b=tread.polygon[2];out.push('<line x1="'+X(a.x)+'" y1="'+Y(a.y)+'" x2="'+X(b.x)+'" y2="'+Y(b.y)+'" stroke="#77736a" stroke-width=".012"/>');}
+    }
+    for(const landing of geometry.landings)out.push('<polygon points="'+landing.polygon.map(xy).join(' ')+'" fill="#b7b2a8" fill-opacity=".55" stroke="#77736a" stroke-width=".02"/>');
+  }
   for(const dim of project.dimensions??[]){const length=distance(dim.start,dim.end).toFixed(dim.precision??2);out.push('<line x1="'+X(dim.start.x)+'" y1="'+Y(dim.start.y)+'" x2="'+X(dim.end.x)+'" y2="'+Y(dim.end.y)+'" stroke="#426d82" stroke-width=".008"/><text x="'+((X(dim.start.x)+X(dim.end.x))/2)+'" y="'+((Y(dim.start.y)+Y(dim.end.y))/2-.04)+'" text-anchor="middle" font-size=".10" fill="#426d82">'+escapeXml(dim.prefix??'')+escapeXml(formatLength(distance(dim.start,dim.end),project.units,dim.precision??2))+escapeXml(dim.suffix??'')+'</text>');}
   for(const room of project.rooms){const center=room.polygon.reduce((a,p)=>({x:a.x+p.x/room.polygon.length,y:a.y+p.y/room.polygon.length}),{x:0,y:0});out.push('<text x="'+X(center.x)+'" y="'+Y(center.y)+'" text-anchor="middle" font-size=".14" fill="#333">'+escapeXml(room.name)+' - '+room.area.toFixed(2)+' m2</text>');}
   out.push('<text x="'+pad+'" y="'+(height-pad*.3)+'" font-size=".12" fill="#555">'+escapeXml(project.name)+' | Model-derived plan | SVG</text></svg>');
