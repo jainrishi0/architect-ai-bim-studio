@@ -12,6 +12,7 @@ export interface IfcExchangeDraft {
 }
 function areaOf(p:Point2D[]):number{let a=0;for(let i=0;i<p.length;i++){const q=p[i],r=p[(i+1)%p.length];a+=q.x*r.y-r.x*q.y;}return Math.abs(a)/2;}
 function stepString(v:string):string{return "'"+v.replace(/[\u0000-\u001f\u007f]/g,' ').replace(/'/g,"''")+"'";}
+function stepReal(v:number):string{if(!Number.isFinite(v))throw new Error('IFC real value must be finite.');const text=String(v);return /[.eE]/.test(text)?text:text+'.';}
 function stepGuid(v:string):string{const chars='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';let a=0xcbf29ce484222325n,b=0x84222325cbf29ce4n;for(const c of v){const n=BigInt(c.codePointAt(0)!);a=((a^n)*0x100000001b3n)&0xffffffffffffffffn;b=((b^(n+1n))*0x100000001b3n)&0xffffffffffffffffn;}let n=(a<<64n)|b,out='';for(let i=0;i<22;i++){out=chars[Number(n&63n)]+out;n>>=6n;}return out;}
 function valueStep(v:string|number|boolean):string{if(typeof v==='boolean')return v?'.T.':'.F.';if(typeof v==='number')return Number.isFinite(v)?String(v):'$';return stepString(v);}
 export function buildIfcExchangeDraft(project:Project):IfcExchangeDraft{
@@ -52,17 +53,17 @@ export function exportIfc4Step(project:Project):string{
  emit('IFCRELAGGREGATES',guid(project.id+'-rel-site')+',$,'+stepString('Project site')+',$,'+ref(projectRef)+',('+ref(siteRef)+')');
  emit('IFCRELAGGREGATES',guid(project.id+'-rel-building')+',$,'+stepString('Site building')+',$,'+ref(siteRef)+',('+ref(buildingRef)+')');
  const storeyRefs=new Map<string,number>(),storeyPlacementRefs=new Map<string,number>();
- for(const st of draft.storeys){const elev=project.levels.find(l=>l.id===st.sourceId)?.elevation??0,p=emit('IFCCARTESIANPOINT','(0.,0.,'+elev+')'),axis=emit('IFCAXIS2PLACEMENT3D',ref(p)+','+ref(zDir)+','+ref(xDir)),placement=emit('IFCLOCALPLACEMENT',ref(buildingPlacement)+','+ref(axis)),storey=emit('IFCBUILDINGSTOREY',guid(st.sourceId)+',$,'+stepString(st.name)+',$,$,'+ref(placement)+',$,$,.ELEMENT.,'+elev);storeyRefs.set(st.sourceId,storey);storeyPlacementRefs.set(st.sourceId,placement);}
+ for(const st of draft.storeys){const elev=project.levels.find(l=>l.id===st.sourceId)?.elevation??0,p=emit('IFCCARTESIANPOINT','(0.,0.,'+stepReal(elev)+')'),axis=emit('IFCAXIS2PLACEMENT3D',ref(p)+','+ref(zDir)+','+ref(xDir)),placement=emit('IFCLOCALPLACEMENT',ref(buildingPlacement)+','+ref(axis)),storey=emit('IFCBUILDINGSTOREY',guid(st.sourceId)+',$,'+stepString(st.name)+',$,$,'+ref(placement)+',$,$,.ELEMENT.,'+stepReal(elev));storeyRefs.set(st.sourceId,storey);storeyPlacementRefs.set(st.sourceId,placement);}
  emit('IFCRELAGGREGATES',guid(project.id+'-rel-storeys')+',$,'+stepString('Building storeys')+',$,'+ref(buildingRef)+',('+Array.from(storeyRefs.values()).map(ref).join(',')+')');
 
  const geom=new Map<string,{placement:number;shape:number}>();
- const rectangle=(w:number,h:number,center=false)=>{const p=emit('IFCCARTESIANPOINT',center?'('+(-w/2)+','+(-h/2)+')':'(0.,0.)'),d=emit('IFCDIRECTION','(1.,0.)'),a=emit('IFCAXIS2PLACEMENT2D',ref(p)+','+ref(d));return emit('IFCRECTANGLEPROFILEDEF','.AREA.,$,'+ref(a)+','+w+','+h);};
- const axisAt=(x:number,y:number,z:number,refDirection=xDir,axisDirection=zDir)=>{const p=emit('IFCCARTESIANPOINT','('+x+','+y+','+z+')');return emit('IFCAXIS2PLACEMENT3D',ref(p)+','+ref(axisDirection)+','+ref(refDirection));};
+ const rectangle=(w:number,h:number,center=false)=>{const p=emit('IFCCARTESIANPOINT',center?'('+stepReal(-w/2)+','+stepReal(-h/2)+')':'(0.,0.)'),d=emit('IFCDIRECTION','(1.,0.)'),a=emit('IFCAXIS2PLACEMENT2D',ref(p)+','+ref(d));return emit('IFCRECTANGLEPROFILEDEF','.AREA.,$,'+ref(a)+','+stepReal(w)+','+stepReal(h));};
+ const axisAt=(x:number,y:number,z:number,refDirection=xDir,axisDirection=zDir)=>{const p=emit('IFCCARTESIANPOINT','('+stepReal(x)+','+stepReal(y)+','+stepReal(z)+')');return emit('IFCAXIS2PLACEMENT3D',ref(p)+','+ref(axisDirection)+','+ref(refDirection));};
  const shapeFromItems=(items:number[],representationType='SweptSolid')=>{const rep=emit('IFCSHAPEREPRESENTATION',ref(bodyContext)+",'Body','"+representationType+"',("+items.map(ref).join(',')+")");return emit('IFCPRODUCTDEFINITIONSHAPE','$,$,('+ref(rep)+')');};
- const solidItem=(profile:number,axis:number,depth:number,dir=zDir)=>{return emit('IFCEXTRUDEDAREASOLID',ref(profile)+','+ref(axis)+','+ref(dir)+','+depth);};
- const placeAt=(parent:number,x:number,y:number,z:number,rotation=0,verticalAxis=zDir)=>{const d=emit('IFCDIRECTION','('+Math.cos(rotation)+','+Math.sin(rotation)+',0.)'),axis=axisAt(x,y,z,d,verticalAxis);return emit('IFCLOCALPLACEMENT',ref(parent)+','+ref(axis));};
+ const solidItem=(profile:number,axis:number,depth:number,dir=zDir)=>{return emit('IFCEXTRUDEDAREASOLID',ref(profile)+','+ref(axis)+','+ref(dir)+','+stepReal(depth));};
+ const placeAt=(parent:number,x:number,y:number,z:number,rotation=0,verticalAxis=zDir)=>{const d=emit('IFCDIRECTION','('+stepReal(Math.cos(rotation))+','+stepReal(Math.sin(rotation))+',0.)'),axis=axisAt(x,y,z,d,verticalAxis);return emit('IFCLOCALPLACEMENT',ref(parent)+','+ref(axis));};
  const polygonCurve=(points:Point2D[],originPoint:Point2D)=>{
-  const refs=points.map(p=>emit('IFCCARTESIANPOINT','('+(p.x-originPoint.x)+','+(p.y-originPoint.y)+')'));refs.push(refs[0]);
+  const refs=points.map(p=>emit('IFCCARTESIANPOINT','('+stepReal(p.x-originPoint.x)+','+stepReal(p.y-originPoint.y)+')'));refs.push(refs[0]);
   return emit('IFCPOLYLINE','('+refs.map(ref).join(',')+')');
  };
  const polygonProfile=(outer:Point2D[],holes:Point2D[][]=[])=>{
@@ -82,7 +83,7 @@ export function exportIfc4Step(project:Project):string{
   const dx=w.end.x-w.start.x,dy=w.end.y-w.start.y,len=Math.hypot(dx,dy),parent=storeyPlacementRefs.get(w.levelId);
   if(len<1e-7||!parent)continue;
   const p=emit('IFCCARTESIANPOINT','('+w.start.x+','+w.start.y+',0.)');
-  const horizontal=emit('IFCDIRECTION','('+dx/len+','+dy/len+',0.)'),normal=emit('IFCDIRECTION','('+(-dy/len)+','+dx/len+',0.)');
+  const horizontal=emit('IFCDIRECTION','('+stepReal(dx/len)+','+stepReal(dy/len)+',0.)'),normal=emit('IFCDIRECTION','('+stepReal(-dy/len)+','+stepReal(dx/len)+',0.)');
   const axis=emit('IFCAXIS2PLACEMENT3D',ref(p)+','+ref(normal)+','+ref(horizontal)),placement=emit('IFCLOCALPLACEMENT',ref(parent)+','+ref(axis));
   const profile=rectangle(len,w.height),localAxis=axisAt(0,0,0),item=solidItem(profile,localAxis,w.thickness),shape=shapeFromItems([item]);
   geom.set(w.id,{placement,shape});
@@ -139,7 +140,7 @@ export function exportIfc4Step(project:Project):string{
  // Ramp is a sloped profile in local run/vertical coordinates, extruded across its width.
  for(const ramp of project.ramps??[]){
   const parent=storeyPlacementRefs.get(ramp.levelId);if(!parent||ramp.run<=0||ramp.width<=0||ramp.thickness<=0)continue;
-  const rot=ramp.rotation,runAxis=emit('IFCDIRECTION','('+Math.cos(rot)+','+Math.sin(rot)+',0.)'),widthAxis=emit('IFCDIRECTION','('+(-Math.sin(rot))+','+Math.cos(rot)+',0.)');
+  const rot=ramp.rotation,runAxis=emit('IFCDIRECTION','('+stepReal(Math.cos(rot))+','+stepReal(Math.sin(rot))+',0.)'),widthAxis=emit('IFCDIRECTION','('+stepReal(-Math.sin(rot))+','+stepReal(Math.cos(rot))+',0.)');
   const vertical=emit('IFCDIRECTION','(0.,0.,1.)'),placement=emit('IFCLOCALPLACEMENT',ref(parent)+','+ref(axisAt(ramp.position.x,ramp.position.y,0,widthAxis,runAxis)));
   const profilePoints:Point2D[]=[{x:0,y:0},{x:ramp.run,y:0},{x:ramp.run,y:ramp.rise+ramp.thickness},{x:0,y:ramp.thickness}];
   const profile=polygonProfile(profilePoints),item=solidItem(profile,axisAt(0,0,0,runAxis,vertical),ramp.width, widthAxis),shape=shapeFromItems([item]);
