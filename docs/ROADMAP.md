@@ -89,7 +89,7 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 ## Newly implemented workflow slices
 
 - [x] Add typed floor slabs with room-boundary creation, validation, 3D extrusion, and area/volume schedule
-- [x] Add typed columns, beams, straight stair flights and ramps with 2D/3D display, DXF/SVG/section output, IFC semantic mapping, schedules and command transaction support
+- [x] Add typed columns, beams, straight stair flights, ramps and railings with 2D/3D display, DXF/SVG/section output, IFC semantic mapping, schedules and command transaction support
 - [x] Add model-derived wall elevations, A3 plan sheet composition, and drawing-sheet export
 - [x] Add wall junction classification and model-aware endpoint/centerline snapping
 
