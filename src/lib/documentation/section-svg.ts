@@ -34,6 +34,13 @@ export function generateSectionSvg(project:Project,line:SectionLine):string {
  for(const slab of project.slabs??[]){const rings=[slab.polygon,...(slab.holes??[])],ts=[0,1,...rings.flatMap(ringCuts)].sort((a,b)=>a-b),level=project.levels.find(l=>l.id===slab.levelId)?.elevation??0;for(let i=0;i<ts.length-1;i++){const a=ts[i],b=ts[i+1];if(b-a<1e-7)continue;const t=(a+b)/2,p={x:line.start.x+vx*t,y:line.start.y+vy*t};if(!inside(p,slab.polygon)||(slab.holes??[]).some(h=>inside(p,h)))continue;out.push(`<rect x="${X(a*len)}" y="${Y(level)}" width="${(b-a)*len}" height="${Math.max(.01,slab.thickness)}" fill="#c5bcae" stroke="#635d53" stroke-width=".02"/>`);}}
 
  for(const level of project.levels){out.push(`<line x1="${X(0)}" y1="${Y(level.elevation)}" x2="${X(len)}" y2="${Y(level.elevation)}" stroke="#777" stroke-width=".018" stroke-dasharray=".12 .08"/><text x="${X(0)}" y="${Y(level.elevation)-.08}" font-size=".14" fill="#555">${esc(level.name)} ${formatLength(level.elevation,project.units,2)}</text>`);}
+ for(const stair of project.stairs??[]){
+  const sx=Math.cos(stair.rotation),sy=Math.sin(stair.rotation),cross=sx*(line.start.y-stair.position.y)-sy*(line.start.x-stair.position.x);
+  const dot=sx*vx/len+sy*vy/len;if(Math.abs(dot)<.9||Math.abs(cross)>stair.width/2)continue;
+  const level=project.levels.find(l=>l.id===stair.levelId)?.elevation??0,baseT=((stair.position.x-line.start.x)*vx+(stair.position.y-line.start.y)*vy)/(len*len),runT=stair.run*dot/len;
+  const points:string[]=[];for(let i=0;i<=stair.risers;i++){const t=baseT*len+runT*len*i/stair.risers,z=level+stair.rise*i/stair.risers;points.push(`${X(t)},${Y(z)}`);if(i<stair.risers)points.push(`${X(t)},${Y(level+stair.rise*(i+1)/stair.risers)}`);}
+  out.push(`<polyline points="${points.join(' ')}" fill="none" stroke="#766b58" stroke-width=".045"/><text x="${X(baseT*len)}" y="${Y(level+stair.rise)-.1}" font-size=".13" fill="#514b40">${esc(stair.id)} · ${stair.risers} risers</text>`);
+ }
  for(const beam of project.beams??[]){
   const bx=beam.end.x-beam.start.x,by=beam.end.y-beam.start.y,den=vx*by-vy*bx;if(Math.abs(den)<1e-8)continue;
   const ax=beam.start.x-line.start.x,ay=beam.start.y-line.start.y,t=(ax*by-ay*bx)/den,u=(ax*vy-ay*vx)/den;if(t<0||t>1||u<0||u>1)continue;
