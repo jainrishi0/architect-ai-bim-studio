@@ -109,6 +109,33 @@ export function stairAssemblyFootprints(stair:Stair):Point2D[][]{
   return[...geometry.flights.map(flight=>flight.footprint),...geometry.landings.map(landing=>landing.polygon)];
 }
 
+/** Creates a two-flight 180-degree switchback stair with a shared intermediate landing. */
+export function createSwitchbackStair(stair:Stair,landingDepth=.9,gap=.12):Stair{
+  if(stair.risers<2||!Number.isFinite(landingDepth)||landingDepth<=0||!Number.isFinite(gap)||gap<0)
+    throw new Error('Switchback stair needs at least two risers, a positive landing depth and non-negative flight gap.');
+  const firstRisers=Math.floor(stair.risers/2),secondRisers=stair.risers-firstRisers;
+  const firstRun=stair.run/2,secondRun=stair.run-firstRun,c=Math.cos(stair.rotation),s=Math.sin(stair.rotation);
+  const tangent={x:c,y:s},normal={x:-s,y:c},start={...stair.position};
+  const turn={x:start.x+tangent.x*firstRun,y:start.y+tangent.y*firstRun};
+  const secondStart={x:turn.x+tangent.x*landingDepth+normal.x*(stair.width+gap),
+    y:turn.y+tangent.y*landingDepth+normal.y*(stair.width+gap)};
+  const secondEnd={x:secondStart.x-tangent.x*secondRun,y:secondStart.y-tangent.y*secondRun};
+  const firstId=stair.id+'-F1',secondId=stair.id+'-F2';
+  const flights=[{id:firstId,path:[start,turn],width:stair.width,rise:stair.rise/2,risers:firstRisers},
+    {id:secondId,path:[secondStart,secondEnd],width:stair.width,rise:stair.rise-stair.rise/2,risers:secondRisers}];
+  const landings=[{afterFlightId:firstId,depth:landingDepth,width:2*stair.width+gap}];
+  const geometry=buildMultiFlightStair(flights,landings);
+  return{...stair,position:start,run:geometry.totalRun,rise:geometry.totalRise,risers:stair.risers,flights,landings};
+}
+
+/** Creates a curved stair around a circular centreline; rise is distributed over the sampled arc. */
+export function createCurvedStair(stair:Stair,radius:number,sweepAngle=Math.PI/2,segments=24):Stair{
+  const path=sampleCircularStairPath(stair.position,radius,stair.rotation,sweepAngle,segments);
+  const flight={id:stair.id+'-CURVE',path,width:stair.width,rise:stair.rise,risers:stair.risers};
+  const geometry=buildMultiFlightStair([flight]);
+  return{...stair,position:path[0],run:geometry.totalRun,flights:[flight],landings:[]};
+}
+
 /** Samples a circular centreline into points suitable for a curved stair flight. */
 export function sampleCircularStairPath(center:Point2D,radius:number,startAngle:number,sweepAngle:number,segments=24):Point2D[]{
   if(![center.x,center.y,radius,startAngle,sweepAngle,segments].every(Number.isFinite)||radius<=0||
