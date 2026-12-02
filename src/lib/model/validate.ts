@@ -59,6 +59,13 @@ export function validateProject(project: Project): ModelIssue[] {
     if (!levelIds.has(slab.levelId)) issues.push({code:'MISSING_LEVEL',severity:'error',elementId:slab.id,message:'Slab references a level that does not exist.'});
     if (slab.finishId&&!project.finishes.some(finish=>finish.id===slab.finishId)) issues.push({code:'UNKNOWN_SLAB_FINISH',severity:'warning',elementId:slab.id,message:'Slab finish is missing from the material library.'});
   });
+  project.beams?.forEach(beam=>{
+    register(beam.id,'Beam');
+    if(!levelIds.has(beam.levelId))issues.push({code:'MISSING_LEVEL',severity:'error',elementId:beam.id,message:'Beam references a level that does not exist.'});
+    const length=Math.hypot(beam.end.x-beam.start.x,beam.end.y-beam.start.y);
+    if(![beam.start.x,beam.start.y,beam.end.x,beam.end.y,beam.width,beam.depth,beam.elevationOffset,length].every(Number.isFinite)||length<=1e-6||beam.width<=0||beam.depth<=0)issues.push({code:'INVALID_BEAM_GEOMETRY',severity:'error',elementId:beam.id,message:'Beam endpoints must be distinct and dimensions positive and finite.'});
+    if(beam.finishId&&!project.finishes.some(f=>f.id===beam.finishId))issues.push({code:'UNKNOWN_BEAM_FINISH',severity:'warning',elementId:beam.id,message:'Beam finish is missing from the material library.'});
+  });
   project.columns?.forEach((column) => {
     register(column.id, 'Column');
     if(!levelIds.has(column.levelId))issues.push({code:'MISSING_LEVEL',severity:'error',elementId:column.id,message:'Column references a level that does not exist.'});
