@@ -12,7 +12,7 @@ export type ModelCommand =
   | { type:'update-room'; roomId:string; patch:Partial<Pick<Room,'name'|'polygon'|'levelId'|'floorFinishId'|'ceilingFinishId'|'wallFinishId'|'properties'>> }
   | { type:'delete-room'; roomId:string }
   | { type:'add-roof'; roof:Roof }
-  | { type:'update-roof'; roofId:string; patch:Partial<Pick<Roof,'name'|'polygon'|'thickness'|'pitchDegrees'|'slopeDirection'|'levelId'|'elevationOffset'|'finishId'|'properties'>> }
+  | { type:'update-roof'; roofId:string; patch:Partial<Pick<Roof,'name'|'polygon'|'thickness'|'pitchDegrees'|'slopeDirection'|'levelId'|'elevationOffset'|'finishId'|'properties'|'form'|'ridgeAxis'|'overhang'>> }
   | { type:'delete-roof'; roofId:string }
   | { type:'add-railing'; railing:Railing }
   | { type:'update-railing'; railingId:string; patch:Partial<Pick<Railing,'start'|'end'|'height'|'profileWidth'|'postSpacing'|'baseOffset'|'levelId'|'finishId'|'properties'>> }
