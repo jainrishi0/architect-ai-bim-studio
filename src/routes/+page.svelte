@@ -267,7 +267,9 @@
   function onMove(event: PointerEvent) { cursor = svgToWorld(eventPoint(event)); }
   function onCanvasClick(event: MouseEvent) {
     const point = svgToWorld(eventPoint(event));
-    if (tool === 'beam') {
+    if (tool === 'stair') {
+      saveUndo();const stair:Stair={id:crypto.randomUUID(),position:point,width:1.2,run:3,rise:2.8,risers:16,rotation:0,levelId:activeLevelId};stairs=[...stairs,stair];project.stairs=stairs;selectedId=stair.id;status='Straight stair placed · 1200 mm wide · 16 risers';
+    } else if (tool === 'beam') {
       if(!firstPoint){firstPoint=point;status='Beam start set · click span endpoint';}
       else{const length=distance(firstPoint,point);if(length<.1){status='Beam span too short';return;}saveUndo();const level=project.levels.find(l=>l.id===activeLevelId);const beam:Beam={id:crypto.randomUUID(),start:firstPoint,end:point,width:.2,depth:.3,levelId:activeLevelId,elevationOffset:(level?.height??3)-.15};beams=[...beams,beam];project.beams=beams;firstPoint=null;selectedId=beam.id;status='Structural beam placed · 200 × 300 mm';}
     } else if (tool === 'column') {
@@ -304,7 +306,8 @@
       if (!firstPoint) { firstPoint = point; status = 'Dimension: select second point · Esc cancels'; }
       else { if (distance(firstPoint,point)<0.001) { status='Dimension points too close'; return; } saveUndo(); dimensions=[...dimensions,{id:crypto.randomUUID(),start:firstPoint,end:point,offset:0.3,levelId:activeLevelId,type:'aligned',precision:2}]; project.dimensions=dimensions; firstPoint=null; status='Aligned dimension placed · '+distance(dimensions[dimensions.length-1].start,dimensions[dimensions.length-1].end).toFixed(2)+' m'; }
     } else {
-      const hitBeam=[...beams].reverse().find(beam=>pointInPolygon(point,beamFootprint(beam)));if(hitBeam){selectedId=hitBeam.id;tool='select';status='Beam selected · edit span and section via validated model batch';return;}
+      const hitStair=[...stairs].reverse().find(stair=>pointInPolygon(point,stairFootprint(stair)));if(hitStair){selectedId=hitStair.id;tool='select';status='Stair selected · edit run/rise/riser count via model batch';return;}
+    const hitBeam=[...beams].reverse().find(beam=>pointInPolygon(point,beamFootprint(beam)));if(hitBeam){selectedId=hitBeam.id;tool='select';status='Beam selected · edit span and section via validated model batch';return;}
     const hitColumn=[...columns].reverse().find(column=>pointInPolygon(point,columnFootprint(column)));if(hitColumn){selectedId=hitColumn.id;tool='select';status='Column selected';return;}
     const hitFurniture=[...furniture].reverse().find(item=>pointInPolygon(point,furnitureFootprint({...item,parameters:item.parameters??{}})));
       if(hitFurniture){selectedId=hitFurniture.id;tool='select';status=FURNITURE_CATALOG[hitFurniture.kind].name+' selected · Q/E rotate · Delete remove';return;}
@@ -421,6 +424,8 @@
   $: columnSvg = visibleColumns.map(column=>({...column,fp:columnFootprint(column).map(p=>worldToSvg(p))}));
   $: visibleBeams = beams.filter(beam=>beam.levelId===activeLevelId);
   $: beamSvg = visibleBeams.map(beam=>({...beam,fp:beamFootprint(beam).map(p=>worldToSvg(p))}));
+  $: visibleStairs = stairs.filter(stair=>stair.levelId===activeLevelId);
+  $: stairSvg = visibleStairs.map(stair=>({...stair,fp:stairFootprint(stair).map(p=>worldToSvg(p))}));
   $: wallSvg = visibleWalls.map(w => ({ ...w, a: worldToSvg(w.start), b: worldToSvg(w.end) }));
   $: dimensionSvg = dimensions.filter(d=>d.levelId===activeLevelId).map(d => ({ ...d, a: worldToSvg(d.start), b: worldToSvg(d.end), line: dimensionLinePoints(d), label: formatLength(measuredDimension(d), project.units, d.precision ?? 2) }));
   $: gridSvg = grids.map(g => ({...g,a:worldToSvg(g.start),b:worldToSvg(g.end),label:worldToSvg(gridLabelPosition(g))}));
@@ -484,6 +489,7 @@
           <line x1="0" y1="360" x2="1200" y2="360" stroke="#6c4d3c" stroke-opacity=".55" stroke-width="1"/><line x1="600" y1="0" x2="600" y2="720" stroke="#4a6074" stroke-opacity=".5" stroke-width="1"/>
           <g transform="translate(600 360)"><text x="12" y="-10" fill="#a27d5c" font-size="10">X</text><text x="10" y="22" fill="#7593ac" font-size="10">Y</text></g>
           {#each slabs.filter(slab=>slab.levelId===activeLevelId) as slab (slab.id)}<polygon points={slab.polygon.map(p=>{const q=worldToSvg(p);return q.x+','+q.y;}).join(' ')} fill={finishes.find(f=>f.id===slab.finishId)?.colorHex??'#c8c0b2'} fill-opacity=".48" stroke={selectedId===slab.id?'#e5bd7d':'#a39a8b'} stroke-width="2" onclick={(event)=>{event.stopPropagation();selectedId=slab.id;tool='select';status=slab.name+' selected';}}/>{/each}
+          {#each stairSvg as stair (stair.id)}<polygon points={stair.fp.map(p=>p.x+','+p.y).join(' ')} fill={selectedId===stair.id?'#e5bd7d':'#b7b2a8'} fill-opacity=".55" stroke="#e1d7c6" stroke-width="1.5" onclick={(event)=>{event.stopPropagation();selectedId=stair.id;tool='select';status='Stair selected';}}/>{@const pa=worldToSvg(stair.position)}{#each Array.from({length:stair.risers},(_,i)=>i) as i}<line x1={pa.x+Math.cos(stair.rotation)*stair.run*i/stair.risers*zoom} y1={pa.y-Math.sin(stair.rotation)*stair.run*i/stair.risers*zoom} x2={pa.x+Math.cos(stair.rotation)*stair.run*(i+1)/stair.risers*zoom} y2={pa.y-Math.sin(stair.rotation)*stair.run*(i+1)/stair.risers*zoom} stroke="#77736a" stroke-width="1" pointer-events="none"/>{/each}{/each}
           {#each beamSvg as beam (beam.id)}<polygon points={beam.fp.map(p=>p.x+','+p.y).join(' ')} fill={selectedId===beam.id?'#e5bd7d':'#9b9da5'} fill-opacity=".85" stroke="#d8d9df" stroke-width="1.5" onclick={(event)=>{event.stopPropagation();selectedId=beam.id;tool='select';status='Beam selected';}} pointer-events="visiblePainted"/>{/each}
           {#each columnSvg as column (column.id)}<polygon points={column.fp.map(p=>p.x+','+p.y).join(' ')} fill={selectedId===column.id?'#e5bd7d':'#b8b8bd'} fill-opacity=".85" stroke="#e1e1e4" stroke-width="2" onclick={(event)=>{event.stopPropagation();selectedId=column.id;tool='select';status='Column selected';}}/><text x={worldToSvg(column.position).x} y={worldToSvg(column.position).y+3} text-anchor="middle" fill="#25262b" font-size="9" pointer-events="none">C</text>{/each}
           {#each visibleFurniture as item (item.id)}
