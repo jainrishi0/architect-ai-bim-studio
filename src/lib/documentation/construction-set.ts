@@ -39,7 +39,7 @@ export function generateConstructionSet(project:Project,issue:{revision?:string;
   const issueDate=issue.date?.trim()||new Date().toISOString().slice(0,10);
   const pages:DrawingSetPage[]=[],warnings:string[]=[],body:string[]=[];
   const add=(title:string,kind:DrawingSetPage['kind'],markup:string)=>{
-    const number='A-'+String(101+pages.length).padStart(3,'0');
+    const number='A-'+String(102+pages.length).padStart(3,'0');
     pages.push({number,title,kind});
     body.push('<section class="sheet"><header><div><b>'+esc(project.name)+'</b><span>'+esc(title)+'</span></div><strong>'+number+'</strong></header><main>'+markup+'</main><footer><span>ARCHITECT AI BIM STUDIO · '+esc(status)+'</span><span>REV '+esc(revision)+' · '+esc(issueDate)+'</span><span>'+number+'</span></footer></section>');
   };
@@ -98,6 +98,9 @@ export function generateConstructionSet(project:Project,issue:{revision?:string;
     (warnings.length?'<h2>Drawing QA notes</h2><ul>'+warnings.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>':'<p class="qa-ok">Automated pre-print checks: no missing wall elevation sheets were detected.</p>')+
     '<p class="disclaimer">Preliminary model-derived documentation. Verify dimensions, interfaces, structural design, service coordination and statutory requirements before construction.</p></div>';
   add('Cover, issue record and drawing register','cover',cover);
+  const coverPage=pages.pop()!,coverBody=body.pop()!;
+  pages.unshift({...coverPage,number:'A-101'});
+  body.unshift(coverBody.replaceAll(coverPage.number,'A-101'));
   const total=pages.length;
   const numbered=body.map((html,index)=>html.replace(/<footer>[\s\S]*?<\/footer>/,
     '<footer><span>ARCHITECT AI BIM STUDIO · '+esc(status)+'</span><span>REV '+esc(revision)+' · '+esc(issueDate)+'</span><span>'+(index+1)+' / '+total+'</span></footer>')).join('');
