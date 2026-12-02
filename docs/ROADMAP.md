@@ -46,7 +46,8 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Add room floor/ceiling finish assignment editor and aggregated procurement schedule CSV
 - [x] Add wall schedule and layered wall-assembly material takeoff with opening deductions and CSV exports
 - [x] Add model-linked door/window schedule with host wall, storey, opening dimensions and CSV export (hardware/door-set detailing pending)
-- [x] Add rotated-footprint furniture overlap warnings linked to model elements (clearance distances, circulation routes, and accessibility rule checks pending)
+- [x] Add rotated-footprint furniture overlap warnings linked to model elements
+- [x] Add advisory minimum-distance checks for non-overlapping furniture pairs (project-configurable clearance thresholds, room circulation paths and full accessibility rule checks pending)
 - [ ] Add cabinet carcass, panel, shutter, drawer, hardware and material subassemblies
 - [ ] Add lighting and reflected-ceiling coordination model
 
