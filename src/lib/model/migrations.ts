@@ -12,7 +12,7 @@ export function migrateProjectData(value: unknown): Project | null {
       !Array.isArray(data.levels) || !Array.isArray(data.walls)) return null;
   const listFields = ['openings','rooms','furniture','finishes'] as const;
   for (const field of listFields) if (data[field] !== undefined && !Array.isArray(data[field])) return null;
-  const optionalCollections = ['wallAssemblies','grids','dimensions','annotations','sheets','slabs','columns','beams','stairs','ramps'] as const;
+  const optionalCollections = ['wallAssemblies','grids','dimensions','annotations','sheets','slabs','columns','beams','stairs','ramps','railings'] as const;
   for (const field of optionalCollections) if (data[field] !== undefined && !Array.isArray(data[field])) return null;
   const normalized = {
     ...data,
@@ -23,6 +23,7 @@ export function migrateProjectData(value: unknown): Project | null {
     beams: data.beams ?? [],
     stairs: data.stairs ?? [],
     ramps: data.ramps ?? [],
+    railings: data.railings ?? [],
     furniture: data.furniture ?? [],
     finishes: data.finishes ?? [],
     wallAssemblies: data.wallAssemblies ?? [],
