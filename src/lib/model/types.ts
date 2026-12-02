@@ -67,6 +67,10 @@ export interface Furniture {
 }
 export interface Roof {
   id:string; name:string; polygon:Point2D[]; thickness:number; pitchDegrees:number; slopeDirection:number; levelId:string; elevationOffset:number; finishId?:string; properties?:BIMProperty[];
+  /** Roof surface generator; omitted values retain legacy single-plane behaviour. */
+  form?: 'single-plane' | 'gable' | 'hip';
+  ridgeAxis?: 'x' | 'y';
+  overhang?: number;
 }
 export interface Railing {
   id:string; start:Point2D; end:Point2D; height:number; profileWidth:number; postSpacing:number; baseOffset:number; levelId:string; finishId?:string; properties?:BIMProperty[];
