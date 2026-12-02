@@ -17,7 +17,7 @@
   import { buildAssemblyTakeoff } from '$lib/geometry/assembly-takeoff';
   import { buildWallSchedule } from '$lib/geometry/wall-schedule';
   import { buildRoomSchedule } from '$lib/geometry/room-schedule';
-  import { polygonArea, slabVolume } from '$lib/geometry/slabs';
+  import { polygonArea, slabNetArea, slabVolume } from '$lib/geometry/slabs';
   import { generatePlanSvg } from '$lib/documentation/plan-svg';
   import { generatePlanDxf } from '$lib/documentation/plan-dxf';
   import { generateWallElevationSvg } from '$lib/documentation/wall-elevation-svg';
@@ -212,7 +212,7 @@
   $: assemblyTakeoff = buildAssemblyTakeoff({ ...project, walls, openings, wallAssemblies, finishes });
   $: wallSchedule = buildWallSchedule({ ...project, walls, openings, wallAssemblies, finishes });
   $: roomSchedule = buildRoomSchedule({ ...project, rooms, finishes });
-  $: slabSchedule = slabs.map(slab=>({slab,area:polygonArea(slab.polygon),volume:slabVolume(slab)}));
+  $: slabSchedule = slabs.map(slab=>({slab,area:slabNetArea(slab),volume:slabVolume(slab)}));
   $: wallJunctions = detectWallJunctions(walls);
   $: modelIssues = [...validateProject({ ...project, walls, openings, rooms, furniture, finishes }), ...checkFurnitureOverlaps(furniture), ...wallJunctions.filter(j=>j.kind==='near-miss').map(j=>({code:'WALL_NEAR_MISS',severity:'warning' as const,elementId:j.wallA,message:'Wall '+j.wallA+' is '+(j.distance*1000).toFixed(0)+' mm from wall '+j.wallB+'; align or intentionally separate the junction.'}))];
   $: modelErrorCount = modelIssues.filter(issue => issue.severity === 'error').length;
