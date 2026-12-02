@@ -6,6 +6,7 @@ describe('validateProject', () => {
   it('accepts a newly created empty project', () => {
     expect(validateProject(createEmptyProject())).toEqual([]);
   });
+  it('validates roof pitch and polygon dimensions',()=>{const p=createEmptyProject();p.roofs=[{id:'RF1',name:'Roof',polygon:[{x:0,y:0},{x:1,y:0}],thickness:.15,pitchDegrees:90,slopeDirection:0,levelId:p.levels[0].id,elevationOffset:3}];expect(validateProject(p).map(i=>i.code)).toContain('INVALID_ROOF_GEOMETRY');});
   it('validates railing run and post spacing',()=>{const p=createEmptyProject();p.railings=[{id:'RA1',start:{x:0,y:0},end:{x:0,y:0},height:1,profileWidth:.05,postSpacing:0,baseOffset:0,levelId:p.levels[0].id}];expect(validateProject(p).map(i=>i.code)).toContain('INVALID_RAILING_GEOMETRY');});
   it('flags ramp slopes beyond the 1:12 design target',()=>{const p=createEmptyProject();p.ramps=[{id:'R1',position:{x:0,y:0},width:1.2,run:2,rise:.3,thickness:.15,rotation:0,levelId:p.levels[0].id}];expect(validateProject(p).map(i=>i.code)).toContain('RAMP_SLOPE_EXCEEDS_1_12');});
   it('validates stair dimensions and riser count',()=>{const p=createEmptyProject();p.stairs=[{id:'ST1',position:{x:0,y:0},width:1.2,run:3,rise:2.8,risers:0,rotation:0,levelId:p.levels[0].id}];expect(validateProject(p).map(i=>i.code)).toContain('INVALID_STAIR_GEOMETRY');});
