@@ -8,7 +8,7 @@
   import { distance, snapPoint } from '$lib/geometry/measure';
   import { dimensionLinePoints, measuredDimension } from '$lib/documentation/dimensions';
   import { validateProject } from '$lib/model/validate';
-  import { checkFurnitureOverlaps } from '$lib/geometry/coordination';
+  import { checkFurnitureOverlaps, checkFurnitureClearances } from '$lib/geometry/coordination';
   import { detectWallJunctions } from '$lib/geometry/wall-coordination';
   import { migrateProjectData } from '$lib/model/migrations';
   import { gridLabelPosition } from '$lib/geometry/grids';
@@ -231,7 +231,7 @@
   $: roomSchedule = buildRoomSchedule({ ...project, rooms, finishes });
   $: slabSchedule = slabs.map(slab=>({slab,area:slabNetArea(slab),volume:slabVolume(slab)}));
   $: wallJunctions = detectWallJunctions(walls);
-  $: modelIssues = [...validateProject({ ...project, walls, openings, rooms, furniture, finishes }), ...checkFurnitureOverlaps(furniture), ...wallJunctions.filter(j=>j.kind==='near-miss').map(j=>({code:'WALL_NEAR_MISS',severity:'warning' as const,elementId:j.wallA,message:'Wall '+j.wallA+' is '+(j.distance*1000).toFixed(0)+' mm from wall '+j.wallB+'; align or intentionally separate the junction.'}))];
+  $: modelIssues = [...validateProject({ ...project, walls, openings, rooms, furniture, finishes }), ...checkFurnitureOverlaps(furniture), ...checkFurnitureClearances(furniture,0.9), ...wallJunctions.filter(j=>j.kind==='near-miss').map(j=>({code:'WALL_NEAR_MISS',severity:'warning' as const,elementId:j.wallA,message:'Wall '+j.wallA+' is '+(j.distance*1000).toFixed(0)+' mm from wall '+j.wallB+'; align or intentionally separate the junction.'}))];
   $: modelErrorCount = modelIssues.filter(issue => issue.severity === 'error').length;
   $: modelWarningCount = modelIssues.filter(issue => issue.severity === 'warning').length;
   function exportSlabSchedule() {
