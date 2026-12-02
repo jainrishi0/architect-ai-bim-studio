@@ -186,23 +186,6 @@ export function exportIfc4Step(project:Project):string{
   const fillPlacement=emit('IFCLOCALPLACEMENT',ref(wallGeom.placement)+','+ref(originOnWall)),fillShape=shapeFromItems([solidItem(profile,axisAt(0,0,0),.04)]);
   geom.set(opening.id,{placement:fillPlacement,shape:fillShape});
  }
- // MEP elements use concrete IFC4 proxy products until native system connectivity is implemented.
- for(const device of project.mepDevices??[]){
-  const parent=storeyPlacementRefs.get(device.levelId);
-  if(!parent||device.width<=0||device.depth<=0||device.height<=0)continue;
-  const placement=placeAt(parent,device.position.x,device.position.y,device.elevation,device.rotation);
-  const shape=shapeFromItems([boxItem(device.width/2,device.depth/2,0,device.width,device.depth,device.height)]);
-  geom.set(device.id,{placement,shape});
- }
- for(const run of project.mepRuns??[]){
-  const parent=storeyPlacementRefs.get(run.levelId),dx=run.end.x-run.start.x,dy=run.end.y-run.start.y,len=Math.hypot(dx,dy);
-  const width=run.kind==='pipe'?(run.diameter??run.width):run.width;
-  if(!parent||len<1e-6||width<=0||run.height<=0)continue;
-  const placement=placeAt(parent,run.start.x,run.start.y,run.elevation,Math.atan2(dy,dx));
-  const shape=shapeFromItems([boxItem(len/2,0,0,len,width,run.height)]);
-  geom.set(run.id,{placement,shape});
- }
-
  // Roof surface facets are tessellated IFC4 geometry (open surface, not a watertight roof solid).
  for(const roof of project.roofs??[]){
   const parent=storeyPlacementRefs.get(roof.levelId);if(!parent||(roof.form!=='gable'&&roof.form!=='hip'))continue;
@@ -222,94 +205,13 @@ export function exportIfc4Step(project:Project):string{
   }catch(error){draft.warnings.push('Roof '+roof.id+' geometry skipped: '+(error instanceof Error?error.message:'unsupported footprint'));}
  }
 
+
  const elementRefs=new Map<string,number>();
  for(const e of draft.elements){
-  const g=geom.get(e.sourceId),objectType=e.objectType?stepString(e.objectType):'
-  const id=emit(e.entityType.toUpperCase(),args);elementRefs.set(e.globalId,id);
- }
- const grouped=new Map<string,number[]>();
- for(const e of draft.elements){
-  const storey=storeyRefs.get(e.storeyId??''),item=elementRefs.get(e.globalId);
-  if(storey&&item)grouped.set(e.storeyId!,[...(grouped.get(e.storeyId!)??[]),item]);
- }
- for(const [level,items] of grouped)emit('IFCRELCONTAINEDINSPATIALSTRUCTURE',guid(project.id+'-contains-'+level)+',$,'+stepString('Storey elements')+',$,('+items.map(ref).join(',')+'),'+ref(storeyRefs.get(level)!));
- for(const rel of draft.relationships){
-  const a=elementRefs.get(rel.relatingId),b=elementRefs.get(rel.relatedId);if(!a||!b)continue;
-  if(rel.type==='IfcRelVoidsElement')emit('IFCRELVOIDSELEMENT',guid(project.id+'-void-'+rel.relatedId)+',$,'+stepString('Hosted opening')+',$,'+ref(a)+','+ref(b));
-  else if(rel.type==='IfcRelFillsElement')emit('IFCRELFILLSELEMENT',guid(project.id+'-fill-'+rel.relatedId)+',$,'+stepString('Opening fill')+',$,'+ref(a)+','+ref(b));
- }
- for(const e of draft.elements)for(const set of e.propertySets){
-  const props=set.properties.map(p=>emit('IFCPROPERTYSINGLEVALUE',stepString(p.name)+',$,'+valueStep(p.value)+',$'));
-  const pset=emit('IFCPROPERTYSET',guid(e.sourceId+'-'+set.name)+',$,'+stepString(set.name)+',$,('+props.map(ref).join(',')+')'),obj=elementRefs.get(e.globalId);
-  if(obj)emit('IFCRELDEFINESBYPROPERTIES',guid(e.sourceId+'-pset-'+set.name)+',$,'+stepString('Element properties')+',$,('+ref(obj)+'),'+ref(pset));
- }
- const header=['ISO-10303-21;','HEADER;',"FILE_DESCRIPTION(('Architect AI BIM Studio IFC4 exchange; geometry coverage is provisional and unvalidated'),'2;1');","FILE_NAME("+stepString(project.name+'.ifc')+",'2026-12-02T00:00:00',('Architect AI BIM Studio'),('OpenAI'),'Architect AI BIM Studio','Architect AI BIM Studio','');","FILE_SCHEMA(('IFC4'));",'ENDSEC;','DATA;'];
- return header.concat(lines,'ENDSEC;','END-ISO-10303-21;').join('\n');
-},args=guid(e.sourceId)+',$,'+stepString(e.name)+',$,'+objectType+','+(g?ref(g.placement):'
-  const id=emit(e.entityType.toUpperCase(),args);elementRefs.set(e.globalId,id);
- }
- const grouped=new Map<string,number[]>();
- for(const e of draft.elements){
-  const storey=storeyRefs.get(e.storeyId??''),item=elementRefs.get(e.globalId);
-  if(storey&&item)grouped.set(e.storeyId!,[...(grouped.get(e.storeyId!)??[]),item]);
- }
- for(const [level,items] of grouped)emit('IFCRELCONTAINEDINSPATIALSTRUCTURE',guid(project.id+'-contains-'+level)+',$,'+stepString('Storey elements')+',$,('+items.map(ref).join(',')+'),'+ref(storeyRefs.get(level)!));
- for(const rel of draft.relationships){
-  const a=elementRefs.get(rel.relatingId),b=elementRefs.get(rel.relatedId);if(!a||!b)continue;
-  if(rel.type==='IfcRelVoidsElement')emit('IFCRELVOIDSELEMENT',guid(project.id+'-void-'+rel.relatedId)+',$,'+stepString('Hosted opening')+',$,'+ref(a)+','+ref(b));
-  else if(rel.type==='IfcRelFillsElement')emit('IFCRELFILLSELEMENT',guid(project.id+'-fill-'+rel.relatedId)+',$,'+stepString('Opening fill')+',$,'+ref(a)+','+ref(b));
- }
- for(const e of draft.elements)for(const set of e.propertySets){
-  const props=set.properties.map(p=>emit('IFCPROPERTYSINGLEVALUE',stepString(p.name)+',$,'+valueStep(p.value)+',$'));
-  const pset=emit('IFCPROPERTYSET',guid(e.sourceId+'-'+set.name)+',$,'+stepString(set.name)+',$,('+props.map(ref).join(',')+')'),obj=elementRefs.get(e.globalId);
-  if(obj)emit('IFCRELDEFINESBYPROPERTIES',guid(e.sourceId+'-pset-'+set.name)+',$,'+stepString('Element properties')+',$,('+ref(obj)+'),'+ref(pset));
- }
- const header=['ISO-10303-21;','HEADER;',"FILE_DESCRIPTION(('Architect AI BIM Studio IFC4 exchange; geometry coverage is provisional and unvalidated'),'2;1');","FILE_NAME("+stepString(project.name+'.ifc')+",'2026-12-02T00:00:00',('Architect AI BIM Studio'),('OpenAI'),'Architect AI BIM Studio','Architect AI BIM Studio','');","FILE_SCHEMA(('IFC4'));",'ENDSEC;','DATA;'];
- return header.concat(lines,'ENDSEC;','END-ISO-10303-21;').join('\n');
-})+','+(g?ref(g.shape):'
-  const id=emit(e.entityType.toUpperCase(),args);elementRefs.set(e.globalId,id);
- }
- const grouped=new Map<string,number[]>();
- for(const e of draft.elements){
-  const storey=storeyRefs.get(e.storeyId??''),item=elementRefs.get(e.globalId);
-  if(storey&&item)grouped.set(e.storeyId!,[...(grouped.get(e.storeyId!)??[]),item]);
- }
- for(const [level,items] of grouped)emit('IFCRELCONTAINEDINSPATIALSTRUCTURE',guid(project.id+'-contains-'+level)+',$,'+stepString('Storey elements')+',$,('+items.map(ref).join(',')+'),'+ref(storeyRefs.get(level)!));
- for(const rel of draft.relationships){
-  const a=elementRefs.get(rel.relatingId),b=elementRefs.get(rel.relatedId);if(!a||!b)continue;
-  if(rel.type==='IfcRelVoidsElement')emit('IFCRELVOIDSELEMENT',guid(project.id+'-void-'+rel.relatedId)+',$,'+stepString('Hosted opening')+',$,'+ref(a)+','+ref(b));
-  else if(rel.type==='IfcRelFillsElement')emit('IFCRELFILLSELEMENT',guid(project.id+'-fill-'+rel.relatedId)+',$,'+stepString('Opening fill')+',$,'+ref(a)+','+ref(b));
- }
- for(const e of draft.elements)for(const set of e.propertySets){
-  const props=set.properties.map(p=>emit('IFCPROPERTYSINGLEVALUE',stepString(p.name)+',$,'+valueStep(p.value)+',$'));
-  const pset=emit('IFCPROPERTYSET',guid(e.sourceId+'-'+set.name)+',$,'+stepString(set.name)+',$,('+props.map(ref).join(',')+')'),obj=elementRefs.get(e.globalId);
-  if(obj)emit('IFCRELDEFINESBYPROPERTIES',guid(e.sourceId+'-pset-'+set.name)+',$,'+stepString('Element properties')+',$,('+ref(obj)+'),'+ref(pset));
- }
- const header=['ISO-10303-21;','HEADER;',"FILE_DESCRIPTION(('Architect AI BIM Studio IFC4 exchange; geometry coverage is provisional and unvalidated'),'2;1');","FILE_NAME("+stepString(project.name+'.ifc')+",'2026-12-02T00:00:00',('Architect AI BIM Studio'),('OpenAI'),'Architect AI BIM Studio','Architect AI BIM Studio','');","FILE_SCHEMA(('IFC4'));",'ENDSEC;','DATA;'];
- return header.concat(lines,'ENDSEC;','END-ISO-10303-21;').join('\n');
-})+',
-  const id=emit(e.entityType.toUpperCase(),args);elementRefs.set(e.globalId,id);
- }
- const grouped=new Map<string,number[]>();
- for(const e of draft.elements){
-  const storey=storeyRefs.get(e.storeyId??''),item=elementRefs.get(e.globalId);
-  if(storey&&item)grouped.set(e.storeyId!,[...(grouped.get(e.storeyId!)??[]),item]);
- }
- for(const [level,items] of grouped)emit('IFCRELCONTAINEDINSPATIALSTRUCTURE',guid(project.id+'-contains-'+level)+',$,'+stepString('Storey elements')+',$,('+items.map(ref).join(',')+'),'+ref(storeyRefs.get(level)!));
- for(const rel of draft.relationships){
-  const a=elementRefs.get(rel.relatingId),b=elementRefs.get(rel.relatedId);if(!a||!b)continue;
-  if(rel.type==='IfcRelVoidsElement')emit('IFCRELVOIDSELEMENT',guid(project.id+'-void-'+rel.relatedId)+',$,'+stepString('Hosted opening')+',$,'+ref(a)+','+ref(b));
-  else if(rel.type==='IfcRelFillsElement')emit('IFCRELFILLSELEMENT',guid(project.id+'-fill-'+rel.relatedId)+',$,'+stepString('Opening fill')+',$,'+ref(a)+','+ref(b));
- }
- for(const e of draft.elements)for(const set of e.propertySets){
-  const props=set.properties.map(p=>emit('IFCPROPERTYSINGLEVALUE',stepString(p.name)+',$,'+valueStep(p.value)+',$'));
-  const pset=emit('IFCPROPERTYSET',guid(e.sourceId+'-'+set.name)+',$,'+stepString(set.name)+',$,('+props.map(ref).join(',')+')'),obj=elementRefs.get(e.globalId);
-  if(obj)emit('IFCRELDEFINESBYPROPERTIES',guid(e.sourceId+'-pset-'+set.name)+',$,'+stepString('Element properties')+',$,('+ref(obj)+'),'+ref(pset));
- }
- const header=['ISO-10303-21;','HEADER;',"FILE_DESCRIPTION(('Architect AI BIM Studio IFC4 exchange; geometry coverage is provisional and unvalidated'),'2;1');","FILE_NAME("+stepString(project.name+'.ifc')+",'2026-12-02T00:00:00',('Architect AI BIM Studio'),('OpenAI'),'Architect AI BIM Studio','Architect AI BIM Studio','');","FILE_SCHEMA(('IFC4'));",'ENDSEC;','DATA;'];
- return header.concat(lines,'ENDSEC;','END-ISO-10303-21;').join('\n');
-};
-  const id=emit(e.entityType.toUpperCase(),args);elementRefs.set(e.globalId,id);
+  const g=geom.get(e.sourceId),objectType=e.objectType?stepString(e.objectType):'$';
+  const args=guid(e.sourceId)+',$,'+stepString(e.name)+',$,'+objectType+','+(g?ref(g.placement):'$')+','+(g?ref(g.shape):'$')+',$';
+  const id=emit(e.entityType.toUpperCase(),args);
+  elementRefs.set(e.globalId,id);
  }
  const grouped=new Map<string,number[]>();
  for(const e of draft.elements){
