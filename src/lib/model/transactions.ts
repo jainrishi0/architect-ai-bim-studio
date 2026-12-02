@@ -1,4 +1,4 @@
-import type { Project, Wall, Furniture, Opening, Room, FloorSlab, Column } from './types';
+import type { Project, Wall, Furniture, Opening, Room, FloorSlab, Column, Beam } from './types';
 import { validateProject, type ModelIssue } from './validate';
 
 export type ModelCommand =
@@ -11,6 +11,9 @@ export type ModelCommand =
   | { type:'add-room'; room:Room }
   | { type:'update-room'; roomId:string; patch:Partial<Pick<Room,'name'|'polygon'|'levelId'|'floorFinishId'|'ceilingFinishId'|'wallFinishId'|'properties'>> }
   | { type:'delete-room'; roomId:string }
+  | { type:'add-beam'; beam:Beam }
+  | { type:'update-beam'; beamId:string; patch:Partial<Pick<Beam,'start'|'end'|'width'|'depth'|'levelId'|'elevationOffset'|'finishId'|'properties'>> }
+  | { type:'delete-beam'; beamId:string }
   | { type:'add-column'; column:Column }
   | { type:'update-column'; columnId:string; patch:Partial<Pick<Column,'position'|'shape'|'width'|'depth'|'height'|'rotation'|'levelId'|'finishId'|'properties'>> }
   | { type:'delete-column'; columnId:string }
@@ -66,6 +69,16 @@ export function applyModelTransaction(project:Project,commands:ModelCommand[]):M
       case 'delete-room':
         if(!draft.rooms.some(r=>r.id===command.roomId))throw new ModelTransactionError('Target room was not found.');
         draft.rooms=draft.rooms.filter(r=>r.id!==command.roomId);changed.add(command.roomId);break;
+      case 'add-beam':
+        if((draft.beams??[]).some(b=>b.id===command.beam.id))throw new ModelTransactionError('Beam ID already exists.');
+        draft.beams=[...(draft.beams??[]),structuredClone(command.beam)];changed.add(command.beam.id);break;
+      case 'update-beam':{
+        const beam=draft.beams?.find(b=>b.id===command.beamId);if(!beam)throw new ModelTransactionError('Target beam was not found.');
+        Object.assign(beam,structuredClone(command.patch));changed.add(command.beamId);break;
+      }
+      case 'delete-beam':
+        if(!(draft.beams??[]).some(b=>b.id===command.beamId))throw new ModelTransactionError('Target beam was not found.');
+        draft.beams=(draft.beams??[]).filter(b=>b.id!==command.beamId);changed.add(command.beamId);break;
       case 'add-column':
         if((draft.columns??[]).some(c=>c.id===command.column.id))throw new ModelTransactionError('Column ID already exists.');
         draft.columns=[...(draft.columns??[]),structuredClone(command.column)];changed.add(command.column.id);break;
