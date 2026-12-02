@@ -1,5 +1,6 @@
 import type {Project,Point2D} from '../model/types';
 import {formatLength} from '../geometry/length-format';
+import {roofElevationAt} from '../geometry/roofs';
 
 export interface SectionLine { start:Point2D; end:Point2D; name?:string; }
 interface Cut { station:number; wallId:string; wallPosition:number; level:number; height:number; thickness:number; }
