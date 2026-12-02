@@ -374,7 +374,7 @@
     const blob=new Blob([step],{type:'application/step;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-model.ifc';a.click();URL.revokeObjectURL(url);status='IFC4 STEP semantic exchange exported · review geometry completeness before coordination use';
   }
   function runValidatedModelBatch() {
-    const raw=prompt('Paste a JSON array of supported model commands. The batch is validated before application.','[]');
+    const raw=prompt('Paste a JSON array of supported model commands (reference: docs/MODEL_BATCH_COMMANDS.md). The batch is validated before application.','[]');
     if(raw===null)return;
     let commands:ModelCommand[];
     try { commands=JSON.parse(raw) as ModelCommand[];if(!Array.isArray(commands)||commands.length===0)throw new Error('Expected a non-empty JSON array.'); }
