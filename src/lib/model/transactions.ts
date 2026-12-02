@@ -1,11 +1,21 @@
-import type { Project, Wall, Furniture } from './types';
+import type { Project, Wall, Furniture, Opening, Room, FloorSlab } from './types';
 import { validateProject, type ModelIssue } from './validate';
 
 export type ModelCommand =
   | { type:'add-wall'; wall:Wall }
   | { type:'update-wall'; wallId:string; patch:Partial<Pick<Wall,'start'|'end'|'thickness'|'height'|'finishId'|'assemblyId'|'classification'|'properties'>> }
   | { type:'delete-wall'; wallId:string }
+  | { type:'add-opening'; opening:Opening }
+  | { type:'update-opening'; openingId:string; patch:Partial<Pick<Opening,'offset'|'width'|'height'|'sill'|'kind'>> }
+  | { type:'delete-opening'; openingId:string }
+  | { type:'add-room'; room:Room }
+  | { type:'update-room'; roomId:string; patch:Partial<Pick<Room,'name'|'polygon'|'levelId'|'floorFinishId'|'ceilingFinishId'|'wallFinishId'|'properties'>> }
+  | { type:'delete-room'; roomId:string }
+  | { type:'add-slab'; slab:FloorSlab }
+  | { type:'update-slab'; slabId:string; patch:Partial<Pick<FloorSlab,'name'|'polygon'|'holes'|'thickness'|'levelId'|'finishId'|'assemblyId'|'properties'>> }
+  | { type:'delete-slab'; slabId:string }
   | { type:'add-furniture'; item:Furniture }
+  | { type:'update-furniture'; furnitureId:string; patch:Partial<Pick<Furniture,'position'|'rotation'|'width'|'depth'|'height'|'levelId'|'parameters'>> }
   | { type:'delete-furniture'; furnitureId:string }
   | { type:'assign-wall-assembly'; wallId:string; assemblyId?:string }
   | { type:'assign-room-finish'; roomId:string; surface:'floor'|'ceiling'; finishId?:string };
@@ -33,9 +43,43 @@ export function applyModelTransaction(project:Project,commands:ModelCommand[]):M
       case 'delete-wall':
         if(!draft.walls.some(w=>w.id===command.wallId))throw new ModelTransactionError('Target wall was not found.');
         draft.walls=draft.walls.filter(w=>w.id!==command.wallId);draft.openings=draft.openings.filter(o=>o.wallId!==command.wallId);changed.add(command.wallId);break;
+      case 'add-opening':
+        if(draft.openings.some(o=>o.id===command.opening.id))throw new ModelTransactionError('Opening ID already exists.');
+        draft.openings.push(structuredClone(command.opening));changed.add(command.opening.id);break;
+      case 'update-opening':{
+        const opening=draft.openings.find(o=>o.id===command.openingId);if(!opening)throw new ModelTransactionError('Target opening was not found.');
+        Object.assign(opening,structuredClone(command.patch));changed.add(command.openingId);break;
+      }
+      case 'delete-opening':
+        if(!draft.openings.some(o=>o.id===command.openingId))throw new ModelTransactionError('Target opening was not found.');
+        draft.openings=draft.openings.filter(o=>o.id!==command.openingId);changed.add(command.openingId);break;
+      case 'add-room':
+        if(draft.rooms.some(r=>r.id===command.room.id))throw new ModelTransactionError('Room ID already exists.');
+        draft.rooms.push(structuredClone(command.room));changed.add(command.room.id);break;
+      case 'update-room':{
+        const room=draft.rooms.find(r=>r.id===command.roomId);if(!room)throw new ModelTransactionError('Target room was not found.');
+        Object.assign(room,structuredClone(command.patch));changed.add(command.roomId);break;
+      }
+      case 'delete-room':
+        if(!draft.rooms.some(r=>r.id===command.roomId))throw new ModelTransactionError('Target room was not found.');
+        draft.rooms=draft.rooms.filter(r=>r.id!==command.roomId);changed.add(command.roomId);break;
+      case 'add-slab':
+        if((draft.slabs??[]).some(s=>s.id===command.slab.id))throw new ModelTransactionError('Slab ID already exists.');
+        draft.slabs=[...(draft.slabs??[]),structuredClone(command.slab)];changed.add(command.slab.id);break;
+      case 'update-slab':{
+        const slab=draft.slabs?.find(s=>s.id===command.slabId);if(!slab)throw new ModelTransactionError('Target slab was not found.');
+        Object.assign(slab,structuredClone(command.patch));changed.add(command.slabId);break;
+      }
+      case 'delete-slab':
+        if(!(draft.slabs??[]).some(s=>s.id===command.slabId))throw new ModelTransactionError('Target slab was not found.');
+        draft.slabs=(draft.slabs??[]).filter(s=>s.id!==command.slabId);changed.add(command.slabId);break;
       case 'add-furniture':
         if(draft.furniture.some(f=>f.id===command.item.id))throw new ModelTransactionError('Furniture ID already exists.');
         draft.furniture.push(structuredClone(command.item));changed.add(command.item.id);break;
+      case 'update-furniture':{
+        const item=draft.furniture.find(f=>f.id===command.furnitureId);if(!item)throw new ModelTransactionError('Target furniture was not found.');
+        Object.assign(item,structuredClone(command.patch));changed.add(command.furnitureId);break;
+      }
       case 'delete-furniture':
         if(!draft.furniture.some(f=>f.id===command.furnitureId))throw new ModelTransactionError('Target furniture was not found.');
         draft.furniture=draft.furniture.filter(f=>f.id!==command.furnitureId);changed.add(command.furnitureId);break;
