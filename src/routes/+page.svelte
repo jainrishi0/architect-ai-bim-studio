@@ -40,7 +40,7 @@
   import { roofScheduleCsv } from '$lib/geometry/roof-schedule';
   import { columnScheduleCsv } from '$lib/geometry/column-schedule';
   import { buildCabinetAssembly, cabinetSpecFromFurniture } from '$lib/geometry/cabinetry';
-  import { generateCeilingLightLayout } from '$lib/geometry/lighting';
+  import { generateCeilingLightLayout, ceilingLayoutToMepDevices } from '$lib/geometry/lighting';
   import { evaluateProjectAccessibility, checkTurningSpace, planAccessibleRoute, type AccessibilityRuleSet } from '$lib/geometry/accessibility';
   import { routeCirculation, type CirculationRouteResult } from '$lib/geometry/circulation';
   import { appendAuditEntry, auditHistoryCsv, parseAuditHistory, type AuditSource } from '$lib/model/audit-log';
@@ -330,6 +330,24 @@
       downloadCsv('architect-ai-'+room.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-reflected-ceiling.csv',rows);
       status=result.unplacedFixtures?'RCP layout exported · '+result.unplacedFixtures+' fixture(s) could not be placed':'Preliminary reflected-ceiling layout exported · '+result.fixtures.length+' fixtures';
     } catch(error) { status='RCP layout unavailable · '+(error instanceof Error?error.message:'invalid room/lighting inputs'); }
+  }
+  function applyRoomCeilingLayout(room: Room) {
+    try {
+      const level=project.levels.find(item=>item.id===room.levelId);
+      const layout=generateCeilingLightLayout({roomId:room.id,roomPolygon:room.polygon,targetLux:rcpTargetLux,fixtureLumens:rcpFixtureLumens,
+        utilizationFactor:.6,maintenanceFactor:.8,fixtureWidth:.15,fixtureDepth:.15,ceilingElevation:(level?.elevation??0)+(level?.height??3),wallOffset:.25,
+        obstacles:furniture.filter(item=>item.levelId===room.levelId).map(item=>({id:item.id,polygon:furnitureFootprint({...item,parameters:item.parameters??{}})}))});
+      const generated=mepDevices.filter(device=>device.properties?.some(property=>property.name==='GeneratedBy'&&property.value==='RCP layout')&&
+        device.properties?.some(property=>property.name==='RoomId'&&property.value===room.id));
+      const generatedIds=new Set(generated.map(device=>device.id));
+      const replacements=ceilingLayoutToMepDevices(room.id,room.levelId,layout);
+      const collisions=replacements.filter(device=>mepDevices.some(existing=>existing.id===device.id&&!generatedIds.has(existing.id)));
+      if(collisions.length)throw new Error('Generated fixture IDs collide with existing MEP elements; change the room ID or remove the conflicting elements.');
+      saveUndo();
+      mepDevices=[...mepDevices.filter(device=>!generatedIds.has(device.id)),...replacements];
+      project.mepDevices=mepDevices;
+      status='RCP layout applied to BIM model · '+replacements.length+' luminaires · '+layout.unplacedFixtures+' unplaced';
+    } catch(error) { status='RCP model placement unavailable · '+(error instanceof Error?error.message:'invalid room/lighting inputs'); }
   }
   function updateAccessibilityRule(key: keyof AccessibilityRuleSet, value: number) {
     if (!Number.isFinite(value) || value <= 0) { status='Accessibility threshold must be a positive finite value'; return; }
@@ -747,7 +765,7 @@
           {@const selectedRoom = rooms.find(room => room.id === selectedId)!}
           <div class="properties-grid"><div><small>Room</small><b>{selectedRoom.name}</b></div><div><small>Area</small><b>{selectedRoom.area.toFixed(2)} m²</b></div><div><small>Perimeter</small><b>{selectedRoom.perimeter.toFixed(2)} m</b></div><div><small>Room ID</small><b class="id">{selectedRoom.id.slice(0,8).toUpperCase()}</b></div></div>
           <div class="room-rcp circulation-controls"><label>Route start X · m<input type="number" step=".05" bind:value={circulationStartX}/></label><label>Route start Y · m<input type="number" step=".05" bind:value={circulationStartY}/></label><label>Route end X · m<input type="number" step=".05" bind:value={circulationEndX}/></label><label>Route end Y · m<input type="number" step=".05" bind:value={circulationEndY}/></label><button class="schedule-export" onclick={()=>runSelectedRoomCirculation(selectedRoom)}>Find clear-width route ↗</button>{#if circulationRoute&&circulationRouteRoomId===selectedRoom.id}<small>Route: {circulationRoute.status} · {circulationRoute.length.toFixed(2)} m · {circulationRoute.points.length} waypoints · {circulationRoute.visitedCells} cells</small><button class="schedule-export" onclick={()=>exportSelectedRoomCirculation(selectedRoom)} disabled={circulationRoute.status!=='routed'}>Export route CSV ↗</button>{/if}</div>
-          <div class="room-rcp"><label>Target illuminance · lux<input type="number" min="50" max="2000" step="25" bind:value={rcpTargetLux}/></label><label>Fixture output · lumens<input type="number" min="100" step="100" bind:value={rcpFixtureLumens}/></label><button class="schedule-export" onclick={()=>exportRoomCeilingLayout(selectedRoom)}>Generate reflected-ceiling layout CSV ↗</button><button class="schedule-export" onclick={()=>checkSelectedRoomTurningSpace(selectedRoom)}>Check turning circle at room centre</button>{#if turningSpaceResult}<small>{turningSpaceResult}</small>{/if}<small>Preliminary lumen-method layout only. Confirm photometry, spacing, emergency lighting and reflected-ceiling coordination.</small></div>
+          <div class="room-rcp"><label>Target illuminance · lux<input type="number" min="50" max="2000" step="25" bind:value={rcpTargetLux}/></label><label>Fixture output · lumens<input type="number" min="100" step="100" bind:value={rcpFixtureLumens}/></label><button class="schedule-export" onclick={()=>exportRoomCeilingLayout(selectedRoom)}>Generate reflected-ceiling layout CSV ↗</button><button class="schedule-export" onclick={()=>applyRoomCeilingLayout(selectedRoom)}>＋ Apply layout to BIM model</button><button class="schedule-export" onclick={()=>checkSelectedRoomTurningSpace(selectedRoom)}>Check turning circle at room centre</button>{#if turningSpaceResult}<small>{turningSpaceResult}</small>{/if}<small>Preliminary lumen-method layout only. Confirm photometry, spacing, emergency lighting and reflected-ceiling coordination.</small></div>
           <button class="schedule-export" onclick={()=>createSlabFromRoom(selectedRoom.id)}>＋ Create floor slab from room</button><div class="room-finish-assignment"><label>Floor finish<select value={selectedRoom.floorFinishId??''} onchange={(event)=>assignRoomFinish(selectedRoom.id,'floor',event.currentTarget.value)}><option value="">Unassigned</option>{#each finishes.filter(f=>f.category==='floor') as finish}<option value={finish.id}>{finish.name}</option>{/each}</select></label><label>Ceiling finish<select value={selectedRoom.ceilingFinishId??''} onchange={(event)=>assignRoomFinish(selectedRoom.id,'ceiling',event.currentTarget.value)}><option value="">Unassigned</option>{#each finishes.filter(f=>f.category==='ceiling') as finish}<option value={finish.id}>{finish.name}</option>{/each}</select></label></div>
         {:else if selectedId && walls.find(w => w.id === selectedId)}
           {@const selected = walls.find(w => w.id === selectedId)!}
