@@ -28,7 +28,8 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [ ] Implement roofs with slope, eaves/ridge and controlled intersections
 - [x] Add typed rectangular/circular architectural columns with plan placement, 3D geometry, IFC candidate mapping, validation, quantity schedule and transactional edits
 - [x] Add typed structural beams with span-based plan footprint, level/elevation placement, 3D model, IFC candidate mapping, validation, schedule and transactional edits
-- [ ] Implement stairs, ramps, railings, and full structural framing/connection tools
+- [x] Add parametric straight stair flights with placement, plan/3D/section depiction, IFC candidate mapping, riser/tread schedule, validation and transactional edits
+- [ ] Add ramps, railings, switchback/curved stairs, accessibility compliance and full structural framing/connection tools
 - [ ] Add level-aware 3D placement and vertical constraints
 - [ ] Add element-specific properties, editing handles, and selection behaviour
 
@@ -87,7 +88,7 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 ## Newly implemented workflow slices
 
 - [x] Add typed floor slabs with room-boundary creation, validation, 3D extrusion, and area/volume schedule
-- [x] Add typed columns and beams with 2D/3D display, DXF/SVG output, IFC semantic mapping, schedules and command transaction support
+- [x] Add typed columns, beams and straight stair flights with 2D/3D display, DXF/SVG/section output, IFC semantic mapping, schedules and command transaction support
 - [x] Add model-derived wall elevations, A3 plan sheet composition, and drawing-sheet export
 - [x] Add wall junction classification and model-aware endpoint/centerline snapping
 
