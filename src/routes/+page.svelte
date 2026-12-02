@@ -7,6 +7,7 @@
   import { buildRoomFinishTakeoff } from '$lib/geometry/room-finishes';
   import { distance, snapPoint } from '$lib/geometry/measure';
   import { validateProject } from '$lib/model/validate';
+  import { migrateProjectData } from '$lib/model/migrations';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
 
@@ -34,10 +35,10 @@
     try {
       const saved = localStorage.getItem('architect-ai-bim-project-v1');
       if (saved) {
-        const data = JSON.parse(saved);
-        if (data?.schemaVersion === 1 && Array.isArray(data.walls) && Array.isArray(data.levels)) {
-          project = data; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; furniture = Array.isArray(data.furniture) ? data.furniture : []; finishes = Array.isArray(data.finishes) ? data.finishes : []; project.rooms = rooms; project.furniture = furniture; project.finishes = finishes; status = 'Project restored from local autosave';
-        }
+        const data = migrateProjectData(JSON.parse(saved));
+        if (data) {
+          project = data; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; furniture = Array.isArray(data.furniture) ? data.furniture : []; finishes = Array.isArray(data.finishes) ? data.finishes : []; project.rooms = rooms; project.furniture = furniture; project.finishes = finishes; status = 'Project restored · schema-v1 fields normalized';
+        } else { status = 'Saved project format is unsupported or malformed'; }
       }
     } catch { status = 'Autosave could not be read; starting a fresh project'; }
     hydrated = true;
