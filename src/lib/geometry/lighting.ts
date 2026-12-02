@@ -1,4 +1,4 @@
-import type { Point2D } from '../model/types';
+import type { Point2D, MEPDevice } from '../model/types';
 
 export type CeilingElementKind = 'light' | 'diffuser' | 'sprinkler' | 'speaker' | 'access-panel' | 'beam';
 export interface CeilingElement {
@@ -96,6 +96,17 @@ export function generateCeilingLightLayout(spec:CeilingLayoutSpec):CeilingLayout
     columns+=1;rows+=1;
   }
   return{calculation,fixtures,unplacedFixtures:calculation.requiredFixtures-fixtures.length};
+}
+
+/** Converts a calculated RCP grid into persistent lighting devices in the BIM model. */
+export function ceilingLayoutToMepDevices(roomId:string,levelId:string,layout:CeilingLayoutResult):MEPDevice[]{
+  return layout.fixtures.map(fixture=>({
+    id:fixture.id,name:'RCP luminaire '+fixture.id,kind:'light',system:'lighting',
+    position:{...fixture.position},width:fixture.width,depth:fixture.depth,height:.06,
+    elevation:fixture.elevation,rotation:fixture.rotation,levelId,
+    properties:[{name:'GeneratedBy',value:'RCP layout'},{name:'RoomId',value:roomId},
+      {name:'TargetLux',value:layout.calculation.targetLux},{name:'FixtureLumens',value:layout.calculation.fixtureLumens}]
+  }));
 }
 
 export interface CeilingCoordinationIssue { code:'RCP_ELEMENT_OVERLAP'|'RCP_ELEMENT_CLEARANCE'; elementId:string; relatedId:string; message:string; }
