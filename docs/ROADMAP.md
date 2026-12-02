@@ -1,43 +1,91 @@
-# Roadmap
+# Detailed BIM Development Roadmap
 
-## Milestone 0 — Foundation
-- [x] Create repository and application shell
-- [x] Establish product brief, architecture, and roadmap
-- [ ] Add CI, linting, formatting, and test coverage gates
-- [ ] Establish design tokens and reusable component library
-- [ ] Add versioned project schema and sample project
+This roadmap targets an original, interior-first BIM application. Capability references are workflow benchmarks only; implementation must use original code, schemas, UI, and assets.
 
-## Milestone 1 — Spatial core
-- [ ] Unit system and project settings
-- [ ] Levels, grids, and reference axes
-- [ ] Wall segments, joins, thickness, and snapping
-- [ ] Doors/windows with host relationships
-- [ ] Room boundary detection and area calculation
-- [ ] Command history and undo/redo
+## Phase 1 — BIM data foundation and model integrity
+**Objective:** make model objects reliable data-bearing elements, not unstructured drawing geometry.
 
-## Milestone 2 — Coordinated workspace
-- [ ] 2D drafting viewport
-- [ ] 3D viewport and camera controls
-- [ ] Bidirectional 2D/3D selection
-- [ ] Object properties inspector
-- [ ] Project save/load and recovery
+- [x] Add construction-layer and wall-assembly domain types
+- [x] Add element classification/property extension points
+- [x] Add a pure project validation service for IDs, levels, wall geometry, hosted openings, rooms, furniture, and assembly references
+- [x] Add construction assembly thickness and quantity helpers
+- [ ] Add schema migration registry and native project version upgrade tests
+- [ ] Add assembly editor, layer reorder, thickness reconciliation, and wall-type assignment UI
+- [ ] Add project issue panel with severity, element selection, and safe repair actions
+- [ ] Define canonical internal units and enforce them at import boundaries
 
-## Milestone 3 — Interior design intelligence
-- [ ] Finish/material library and room finish assignments
-- [ ] Parametric furniture and millwork
-- [ ] Lighting and reflected ceiling coordination
-- [ ] Furniture clearances and ergonomic checks
-- [ ] Schedules and quantity takeoff
+**Exit criteria:** invalid or orphaned elements are detectable; a wall type can be assigned and audited; legacy projects open without data loss; automated migration and validation tests pass.
 
-## Milestone 4 — Documentation and exchange
-- [ ] Dimensioning, annotations, and drawing sheets
-- [ ] PDF, SVG, DXF and image exports
-- [ ] Structured model export and import adapters
-- [ ] Model validation and issue tracking
+## Phase 2 — Architectural modelling and spatial coordination
+**Objective:** move from line-based drafting to coordinated building elements.
 
-## Milestone 5 — AI-native workflow
-- [ ] Model-aware natural language commands
-- [ ] Plan options with explicit constraints
-- [ ] Change preview and approval
-- [ ] Explainable validation and design critique
-- [ ] Safe integrations with external design tools
+- [x] Extend domain types for storey height, grids, and storey-aware annotations/dimensions
+- [ ] Implement grid display, snapping, bubbles, and grid schedules
+- [ ] Implement wall joins, mitres, trim/extend, and junction cleanup
+- [ ] Implement polygonal slabs with voids and edge conditions
+- [ ] Implement roofs with slope, eaves/ridge and controlled intersections
+- [ ] Implement stairs, ramps, railings, beams, and columns as typed objects
+- [ ] Add level-aware 3D placement and vertical constraints
+- [ ] Add element-specific properties, editing handles, and selection behaviour
+
+**Exit criteria:** common architectural elements remain valid through edits, are associated with storeys, and have deterministic geometry tests.
+
+## Phase 3 — Interior BIM intelligence
+**Objective:** make room and interior objects drive coordinated schedules and design checks.
+
+- [x] Add room floor/ceiling/wall finish assignment fields
+- [x] Add area-based floor and ceiling finish takeoff calculation
+- [x] Add finish procurement quantity and cost calculation
+- [x] Expand furniture and millwork type/parameter domain
+- [ ] Build room finish editor and room schedule
+- [ ] Add finish takeoff aggregation across walls, floors, ceilings, skirting, and joinery
+- [ ] Add furniture clearances, circulation and accessibility checks
+- [ ] Add cabinet carcass, panel, shutter, drawer, hardware and material subassemblies
+- [ ] Add lighting and reflected-ceiling coordination model
+
+**Exit criteria:** changing room area or finish assignment updates schedules from model data; quantity assumptions and missing prices are visible; checks report actionable element-linked issues.
+
+## Phase 4 — Documentation and drawing production
+**Objective:** derive readable construction documentation from the coordinated model.
+
+- [x] Add dimension and annotation domain types
+- [x] Add pure dimension measurement and offset-line geometry
+- [ ] Implement dimension tool, witness lines, ticks/arrows, unit formatting, and dimension styles
+- [ ] Implement plan/section/elevation view definitions and cut geometry
+- [ ] Implement sheet composition, paper sizes, scale, title block and view placement
+- [ ] Add detail references, tags, legends, material hatches and line-weight profiles
+- [ ] Add PDF, SVG and DXF exporters with automated output checks
+- [ ] Add drawing revision and issue metadata
+
+**Exit criteria:** a model change regenerates view geometry and quantities; drawing scales and annotations are deterministic; export output can be opened and inspected in independent tools.
+
+## Phase 5 — Open BIM exchange and AI-native workflow
+**Objective:** establish standards-based interoperability and safe model-aware automation.
+
+- [x] Add an inspectable IFC entity/relationship mapping draft
+- [x] Map storeys, walls, doors, windows, spaces and furniture to candidate IFC4 entities
+- [x] Draft containment and opening-host relationships with warnings for unresolved links
+- [ ] Implement standards-compliant IFC4 STEP serialization using a vetted library or independently validated writer
+- [ ] Add material layer sets, classifications, quantities, units, property sets and stable GlobalIds
+- [ ] Add IFC import, mapping review, round-trip tests and interoperability fixtures
+- [ ] Add model-aware AI command schemas with selected context and project constraints
+- [ ] Add proposed-change preview, confirmation, transaction, undo and audit log
+- [ ] Add deterministic rule checks before AI-generated edits or exports
+
+**Exit criteria:** IFC files pass an independent schema/validator and preserve key geometry, spatial containment, properties, materials, and host relationships through round-trip. AI changes are inspectable and reversible.
+
+## Engineering gates across all phases
+
+- Type-check and production build on each feature branch
+- Unit tests for geometry, units, quantities, migrations and exchange mapping
+- Integration tests for save/load, undo/redo, selection and model-to-view synchronization
+- Golden fixtures for drawing/export output
+- Accessibility and keyboard testing for editor tools
+- Performance budgets for large projects and viewport updates
+- No feature is marked complete until code, tests, and UI integration are verified
+
+## Current implementation status
+
+The repository has foundational commits across all five phases: construction assemblies and model validation; unit conversion and dimension geometry; room finish quantity calculations; BIM documentation types; and an inspectable IFC mapping draft.
+
+These are **domain foundations**, not completed end-user workflows. The assembly editor, advanced architectural geometry, drawing-sheet engine, standards-compliant IFC serializer, full AI transaction layer, and end-to-end QA remain outstanding.
