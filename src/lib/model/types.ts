@@ -65,6 +65,9 @@ export interface Furniture {
   id: string; kind: FurnitureKind; position: Point2D; rotation: number;
   width: number; depth: number; height: number; levelId: string; parameters?: FurnitureParameters;
 }
+export interface Stair {
+  id:string; position:Point2D; width:number; run:number; rise:number; risers:number; rotation:number; levelId:string; finishId?:string; properties?:BIMProperty[];
+}
 export interface Beam {
   id:string; start:Point2D; end:Point2D; width:number; depth:number; levelId:string; elevationOffset:number; finishId?:string; properties?:BIMProperty[];
 }
@@ -109,6 +112,7 @@ export interface Project {
   slabs?: FloorSlab[];
   columns?: Column[];
   beams?: Beam[];
+  stairs?: Stair[];
   furniture: Furniture[];
   finishes: MaterialFinish[];
   /** Optional additions preserve compatibility with projects created before BIM data was introduced. */
@@ -132,7 +136,7 @@ export function createEmptyProject(name = 'Untitled project'): Project {
     walls: [],
     openings: [],
     rooms: [],
-    slabs: [], columns:[], beams:[],
+    slabs: [], columns:[], beams:[], stairs:[],
     furniture: [],
     finishes: [],
     wallAssemblies: [], grids: [], dimensions: [], annotations: [], sheets: [],
