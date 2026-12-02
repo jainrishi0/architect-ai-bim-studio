@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { createEmptyProject, type Project, type Point2D, type Wall, type Opening, type Room, type Furniture, type FurnitureKind, type MaterialFinish, type WallAssembly, type ConstructionLayer } from '$lib/model/types';
+  import { createEmptyProject, type Project, type Point2D, type Wall, type Opening, type Room, type Furniture, type FurnitureKind, type MaterialFinish, type WallAssembly, type ConstructionLayer, type FloorSlab } from '$lib/model/types';
   import { detectRooms } from '$lib/geometry/rooms';
   import { createFurniture, furnitureFootprint, FURNITURE_CATALOG } from '$lib/geometry/furniture';
   import { buildWallFinishTakeoff } from '$lib/geometry/finishes';
@@ -32,6 +32,7 @@
   let walls: Wall[] = [];
   let openings: Opening[] = [];
   let rooms: Room[] = [];
+  let slabs: FloorSlab[] = project.slabs ?? [];
   let furniture: Furniture[] = [];
   let finishes: MaterialFinish[] = [];
   let dimensions = project.dimensions ?? [];
@@ -50,7 +51,7 @@
   let snap = true;
   let grid = true;
   let zoom = 100;
-  type Snapshot = { walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture: Furniture[]; finishes: MaterialFinish[]; dimensions: typeof dimensions; wallAssemblies: WallAssembly[]; grids: typeof grids; levels: Project['levels']; sheets: NonNullable<Project['sheets']> };
+  type Snapshot = { walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture: Furniture[]; finishes: MaterialFinish[]; slabs: FloorSlab[]; dimensions: typeof dimensions; wallAssemblies: WallAssembly[]; grids: typeof grids; levels: Project['levels']; sheets: NonNullable<Project['sheets']> };
   let undoStack: Snapshot[] = [];
   let hydrated = false;
 
@@ -60,7 +61,7 @@
       if (saved) {
         const data = migrateProjectData(JSON.parse(saved));
         if (data) {
-          project = data; dimensions = data.dimensions ?? []; grids = data.grids ?? []; wallAssemblies = data.wallAssemblies ?? []; activeLevelId = data.levels[0]?.id ?? activeLevelId; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; furniture = Array.isArray(data.furniture) ? data.furniture : []; finishes = Array.isArray(data.finishes) ? data.finishes : []; project.rooms = rooms; project.furniture = furniture; project.finishes = finishes; status = 'Project restored · schema-v1 fields normalized';
+          project = data; dimensions = data.dimensions ?? []; grids = data.grids ?? []; wallAssemblies = data.wallAssemblies ?? []; activeLevelId = data.levels[0]?.id ?? activeLevelId; slabs = data.slabs ?? [];  walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; furniture = Array.isArray(data.furniture) ? data.furniture : []; finishes = Array.isArray(data.finishes) ? data.finishes : []; project.rooms = rooms; project.furniture = furniture; project.finishes = finishes; status = 'Project restored · schema-v1 fields normalized';
         } else { status = 'Saved project format is unsupported or malformed'; }
       }
     } catch { status = 'Autosave could not be read; starting a fresh project'; }
@@ -86,7 +87,7 @@
     return modelSnap ?? snapPoint(raw, 0.25);
   }
   function saveUndo() {
-    undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture),finishes:structuredClone(finishes),dimensions:structuredClone(dimensions),wallAssemblies:structuredClone(wallAssemblies),grids:structuredClone(grids),levels:structuredClone(project.levels),sheets:structuredClone(project.sheets??[])}];
+    undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture),finishes:structuredClone(finishes),slabs:structuredClone(slabs),dimensions:structuredClone(dimensions),wallAssemblies:structuredClone(wallAssemblies),grids:structuredClone(grids),levels:structuredClone(project.levels),sheets:structuredClone(project.sheets??[])}];
     if(undoStack.length>80) undoStack=undoStack.slice(-80);
   }
   function pointInPolygon(point:Point2D, polygon:Point2D[]):boolean {
@@ -142,6 +143,12 @@
     const sheet=project.sheets?.find(item=>item.id===sheetId);if(!sheet)return;
     const svg=generatePlanSheetSvg({...project,walls,openings,rooms,furniture,dimensions,grids,wallAssemblies,finishes},sheet);
     const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-'+sheet.number+'.svg';a.click();URL.revokeObjectURL(url);status='Printable drawing sheet exported';
+  }
+  function createSlabFromRoom(roomId:string) {
+    const room=rooms.find(item=>item.id===roomId);if(!room)return;
+    if(slabs.some(slab=>slab.name===room.name+' slab'&&slab.levelId===room.levelId)){status='A slab already exists for this room name and level';return;}
+    saveUndo();const slab:FloorSlab={id:crypto.randomUUID(),name:room.name+' slab',polygon:structuredClone(room.polygon),thickness:.15,levelId:room.levelId,finishId:room.floorFinishId};
+    slabs=[...slabs,slab];project.slabs=slabs;status='Floor slab created from room boundary · 150 mm';
   }
   function updateGridName(gridId:string,name:string) {
     if(!name.trim()){status='Grid name cannot be empty';return;}
@@ -281,16 +288,16 @@
     const deletingWall=walls.some(w=>w.id===selectedId);
     walls=walls.filter(w=>w.id!==selectedId);if(deletingWall)openings=openings.filter(o=>o.wallId!==selectedId);
     furniture=furniture.filter(item=>item.id!==selectedId);project.furniture=furniture;
-    grids=grids.filter(axis=>axis.id!==selectedId);project.grids=grids;dimensions=dimensions.filter(dim=>dim.id!==selectedId);project.dimensions=dimensions;
+    slabs=slabs.filter(slab=>slab.id!==selectedId);project.slabs=slabs;grids=grids.filter(axis=>axis.id!==selectedId);project.grids=grids;dimensions=dimensions.filter(dim=>dim.id!==selectedId);project.dimensions=dimensions;
     rooms=rooms.filter(room=>room.id!==selectedId);project.rooms=rooms;selectedId=null;status='Selected model element deleted';
   }
   function undo() {
     if (!undoStack.length) return;
     const previous=undoStack[undoStack.length-1];undoStack=undoStack.slice(0,-1);
-    walls=previous.walls;openings=previous.openings;rooms=previous.rooms;furniture=previous.furniture;finishes=previous.finishes;dimensions=previous.dimensions;wallAssemblies=previous.wallAssemblies;grids=previous.grids;project.grids=grids;project.levels=previous.levels;project.sheets=previous.sheets;activeLevelId=project.levels.some(level=>level.id===activeLevelId)?activeLevelId:(project.levels[0]?.id??'');project.wallAssemblies=wallAssemblies;project.dimensions=dimensions;project.rooms=rooms;project.furniture=furniture;project.finishes=finishes;selectedId=null;status='Undo complete';
+    walls=previous.walls;openings=previous.openings;rooms=previous.rooms;furniture=previous.furniture;finishes=previous.finishes;dimensions=previous.dimensions;wallAssemblies=previous.wallAssemblies;grids=previous.grids;project.grids=grids;project.levels=previous.levels;project.sheets=previous.sheets;slabs=previous.slabs;project.slabs=slabs;activeLevelId=project.levels.some(level=>level.id===activeLevelId)?activeLevelId:(project.levels[0]?.id??'');project.wallAssemblies=wallAssemblies;project.dimensions=dimensions;project.rooms=rooms;project.furniture=furniture;project.finishes=finishes;selectedId=null;status='Undo complete';
   }
   function newProject() {
-    saveUndo();project = createEmptyProject('Untitled interior'); activeLevelId=project.levels[0].id; walls = []; openings = []; rooms = []; furniture = []; finishes=[]; wallAssemblies=[]; project.wallAssemblies=[]; dimensions=[]; project.dimensions=[]; grids=[]; project.grids=[]; project.rooms = []; project.furniture = []; project.finishes=[]; firstPoint = null; selectedId = null; status = 'New project created';
+    saveUndo();project = createEmptyProject('Untitled interior'); activeLevelId=project.levels[0].id; walls = []; openings = []; rooms = []; furniture = []; finishes=[]; slabs=[]; project.slabs=[]; wallAssemblies=[]; project.wallAssemblies=[]; dimensions=[]; project.dimensions=[]; grids=[]; project.grids=[]; project.rooms = []; project.furniture = []; project.finishes=[]; firstPoint = null; selectedId = null; status = 'New project created';
   }
   function exportSelectedWallElevation() {
     if(!selectedId||!walls.some(w=>w.id===selectedId))return;
@@ -446,7 +453,7 @@
         {:else if selectedId && rooms.find(room => room.id === selectedId)}
           {@const selectedRoom = rooms.find(room => room.id === selectedId)!}
           <div class="properties-grid"><div><small>Room</small><b>{selectedRoom.name}</b></div><div><small>Area</small><b>{selectedRoom.area.toFixed(2)} m²</b></div><div><small>Perimeter</small><b>{selectedRoom.perimeter.toFixed(2)} m</b></div><div><small>Room ID</small><b class="id">{selectedRoom.id.slice(0,8).toUpperCase()}</b></div></div>
-          <div class="room-finish-assignment"><label>Floor finish<select value={selectedRoom.floorFinishId??''} onchange={(event)=>assignRoomFinish(selectedRoom.id,'floor',event.currentTarget.value)}><option value="">Unassigned</option>{#each finishes.filter(f=>f.category==='floor') as finish}<option value={finish.id}>{finish.name}</option>{/each}</select></label><label>Ceiling finish<select value={selectedRoom.ceilingFinishId??''} onchange={(event)=>assignRoomFinish(selectedRoom.id,'ceiling',event.currentTarget.value)}><option value="">Unassigned</option>{#each finishes.filter(f=>f.category==='ceiling') as finish}<option value={finish.id}>{finish.name}</option>{/each}</select></label></div>
+          <button class="schedule-export" onclick={()=>createSlabFromRoom(selectedRoom.id)}>＋ Create floor slab from room</button><div class="room-finish-assignment"><label>Floor finish<select value={selectedRoom.floorFinishId??''} onchange={(event)=>assignRoomFinish(selectedRoom.id,'floor',event.currentTarget.value)}><option value="">Unassigned</option>{#each finishes.filter(f=>f.category==='floor') as finish}<option value={finish.id}>{finish.name}</option>{/each}</select></label><label>Ceiling finish<select value={selectedRoom.ceilingFinishId??''} onchange={(event)=>assignRoomFinish(selectedRoom.id,'ceiling',event.currentTarget.value)}><option value="">Unassigned</option>{#each finishes.filter(f=>f.category==='ceiling') as finish}<option value={finish.id}>{finish.name}</option>{/each}</select></label></div>
         {:else if selectedId && walls.find(w => w.id === selectedId)}
           {@const selected = walls.find(w => w.id === selectedId)!}
           <div class="properties-grid"><div><small>Length</small><b>{wallLength.toFixed(3)} m</b></div><div><small>Thickness</small><b>{(selected.thickness*1000).toFixed(0)} mm</b></div><div><small>Height</small><b>{selected.height.toFixed(2)} m</b></div><div><small>Element ID</small><b class="id">{selected.id.slice(0,8).toUpperCase()}</b></div></div>
