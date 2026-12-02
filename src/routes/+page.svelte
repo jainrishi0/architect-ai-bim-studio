@@ -17,6 +17,7 @@
   import { buildRoomSchedule } from '$lib/geometry/room-schedule';
   import { generatePlanSvg } from '$lib/documentation/plan-svg';
   import { generateWallElevationSvg } from '$lib/documentation/wall-elevation-svg';
+  import { generatePlanSheetSvg } from '$lib/documentation/plan-sheet-svg';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
 
@@ -25,6 +26,7 @@
   let tool: Tool = 'wall';
   let activeLevelId = project.levels[0].id;
   let levelDraftName = 'First Floor';
+  let sheetDraftName = 'Ground floor plan';
   let walls: Wall[] = [];
   let openings: Opening[] = [];
   let rooms: Room[] = [];
@@ -46,7 +48,7 @@
   let snap = true;
   let grid = true;
   let zoom = 100;
-  type Snapshot = { walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture: Furniture[]; finishes: MaterialFinish[]; dimensions: typeof dimensions; wallAssemblies: WallAssembly[]; grids: typeof grids; levels: Project['levels'] };
+  type Snapshot = { walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture: Furniture[]; finishes: MaterialFinish[]; dimensions: typeof dimensions; wallAssemblies: WallAssembly[]; grids: typeof grids; levels: Project['levels']; sheets: NonNullable<Project['sheets']> };
   let undoStack: Snapshot[] = [];
   let hydrated = false;
 
@@ -80,7 +82,7 @@
     return snap ? snapPoint(raw, 0.25) : raw;
   }
   function saveUndo() {
-    undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture),finishes:structuredClone(finishes),dimensions:structuredClone(dimensions),wallAssemblies:structuredClone(wallAssemblies),grids:structuredClone(grids),levels:structuredClone(project.levels)}];
+    undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture),finishes:structuredClone(finishes),dimensions:structuredClone(dimensions),wallAssemblies:structuredClone(wallAssemblies),grids:structuredClone(grids),levels:structuredClone(project.levels),sheets:structuredClone(project.sheets??[])}];
     if(undoStack.length>80) undoStack=undoStack.slice(-80);
   }
   function pointInPolygon(point:Point2D, polygon:Point2D[]):boolean {
@@ -127,6 +129,15 @@
   function createDefaultWallFinish() {
     saveUndo();const finish: MaterialFinish = { id: crypto.randomUUID(), name: 'Warm mineral paint', category: 'wall', colorHex: '#e5dfd2', finish: 'Matte', unit: 'm²', wastePercent: 8, notes: 'Editable starter finish' };
     finishes = [...finishes, finish]; project.finishes = finishes; status = 'Starter finish added to project library';
+  }
+  function createPlanSheet() {
+    const sheet={id:crypto.randomUUID(),name:sheetDraftName.trim()||'Floor plan',number:'A-'+String(101+(project.sheets?.length??0)).padStart(3,'0'),paper:'A3' as const,scale:'1:100',viewIds:[]};
+    saveUndo();project.sheets=[...(project.sheets??[]),sheet];sheetDraftName='';status='A3 plan sheet created · vector layout ready';
+  }
+  function exportPlanSheet(sheetId:string) {
+    const sheet=project.sheets?.find(item=>item.id===sheetId);if(!sheet)return;
+    const svg=generatePlanSheetSvg({...project,walls,openings,rooms,furniture,dimensions,grids,wallAssemblies,finishes},sheet);
+    const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-'+sheet.number+'.svg';a.click();URL.revokeObjectURL(url);status='Printable drawing sheet exported';
   }
   function updateGridName(gridId:string,name:string) {
     if(!name.trim()){status='Grid name cannot be empty';return;}
@@ -271,7 +282,7 @@
   function undo() {
     if (!undoStack.length) return;
     const previous=undoStack[undoStack.length-1];undoStack=undoStack.slice(0,-1);
-    walls=previous.walls;openings=previous.openings;rooms=previous.rooms;furniture=previous.furniture;finishes=previous.finishes;dimensions=previous.dimensions;wallAssemblies=previous.wallAssemblies;grids=previous.grids;project.grids=grids;project.levels=previous.levels;activeLevelId=project.levels.some(level=>level.id===activeLevelId)?activeLevelId:(project.levels[0]?.id??'');project.wallAssemblies=wallAssemblies;project.dimensions=dimensions;project.rooms=rooms;project.furniture=furniture;project.finishes=finishes;selectedId=null;status='Undo complete';
+    walls=previous.walls;openings=previous.openings;rooms=previous.rooms;furniture=previous.furniture;finishes=previous.finishes;dimensions=previous.dimensions;wallAssemblies=previous.wallAssemblies;grids=previous.grids;project.grids=grids;project.levels=previous.levels;project.sheets=previous.sheets;activeLevelId=project.levels.some(level=>level.id===activeLevelId)?activeLevelId:(project.levels[0]?.id??'');project.wallAssemblies=wallAssemblies;project.dimensions=dimensions;project.rooms=rooms;project.furniture=furniture;project.finishes=finishes;selectedId=null;status='Undo complete';
   }
   function newProject() {
     saveUndo();project = createEmptyProject('Untitled interior'); activeLevelId=project.levels[0].id; walls = []; openings = []; rooms = []; furniture = []; finishes=[]; wallAssemblies=[]; project.wallAssemblies=[]; dimensions=[]; project.dimensions=[]; grids=[]; project.grids=[]; project.rooms = []; project.furniture = []; project.finishes=[]; firstPoint = null; selectedId = null; status = 'New project created';
@@ -465,6 +476,7 @@
           </div>
         {/each}
       </div>
+      <div class="panel-title right-title">DRAWING SHEETS <span>{project.sheets?.length??0}</span></div><div class="finish-list"><div class="assembly-create"><input aria-label="Sheet name" placeholder="Sheet title" bind:value={sheetDraftName}/><button onclick={createPlanSheet}>＋ A3</button></div>{#if !project.sheets?.length}<small>Create an A3 plan sheet with a title block and a fitted scale.</small>{:else}{#each project.sheets as sheet (sheet.id)}<div class="finish-row"><b>{sheet.number} · {sheet.name}</b><small>{sheet.paper} · requested {sheet.scale}</small><button class="schedule-export" onclick={()=>exportPlanSheet(sheet.id)}>Export sheet SVG ↗</button></div>{/each}{/if}</div>
       <div class="panel-title right-title">ROOM SCHEDULE <span>{roomSchedule.length}</span></div><div class="finish-list">{#if roomSchedule.length===0}<small>Detect enclosed rooms to produce a room schedule.</small>{:else}{#each roomSchedule as row (row.roomId)}<div class="finish-row"><b>{row.name} · {row.level}</b><small>{row.area.toFixed(2)} m² area · {row.perimeter.toFixed(2)} m perimeter</small><small>Floor: {row.floorFinish} · Ceiling: {row.ceilingFinish}</small></div>{/each}<button class="schedule-export" onclick={exportRoomSchedule}>Export room schedule CSV ↗</button>{/if}</div>
       <div class="panel-title right-title">WALL SCHEDULE <span>{wallSchedule.length}</span></div><div class="finish-list">{#if wallSchedule.length===0}<small>Draw walls to create a wall schedule.</small>{:else}{#each wallSchedule as row (row.wallId)}<div class="finish-row"><b>{row.level} · {row.assembly}</b><small>{row.length.toFixed(2)} m long · {row.height.toFixed(2)} m high · {(row.thickness*1000).toFixed(0)} mm</small><small>Gross {row.grossArea.toFixed(2)} m² · openings {row.openingArea.toFixed(2)} m² · net {row.netArea.toFixed(2)} m²</small><small>Finish: {row.finish}</small></div>{/each}<button class="schedule-export" onclick={exportWallSchedule}>Export wall schedule CSV ↗</button>{/if}</div>
       <div class="panel-title right-title">ASSEMBLY TAKEOFF <span>{assemblyTakeoff.length}</span></div><div class="finish-list">{#if assemblyTakeoff.length===0}<small>Assign a layered wall assembly to generate net material area and layer volume quantities.</small>{:else}{#each assemblyTakeoff as row (row.assemblyId+'-'+row.layerId)}<div class="finish-row"><b>{row.assemblyName} · {row.layerName}</b><small>{row.material} · {(row.thickness*1000).toFixed(0)} mm</small><small>Net {row.netArea.toFixed(2)} m² · order {row.orderArea.toFixed(2)} m²</small><small>Volume {row.volume.toFixed(3)} m³ · {row.wastePercent}% waste</small></div>{/each}<button class="schedule-export" onclick={exportAssemblyTakeoff}>Export layered takeoff CSV ↗</button>{/if}</div>
