@@ -6,6 +6,7 @@ describe('validateProject', () => {
   it('accepts a newly created empty project', () => {
     expect(validateProject(createEmptyProject())).toEqual([]);
   });
+  it('validates structural beam spans and level association',()=>{const p=createEmptyProject();p.beams=[{id:'B1',start:{x:0,y:0},end:{x:0,y:0},width:.2,depth:.3,levelId:'missing',elevationOffset:2.8}];const codes=validateProject(p).map(i=>i.code);expect(codes).toContain('INVALID_BEAM_GEOMETRY');expect(codes).toContain('MISSING_LEVEL');});
   it('validates typed columns and their storey association',()=>{
     const project=createEmptyProject();project.columns=[{id:'C1',position:{x:0,y:0},shape:'rectangular',width:.3,depth:.3,height:3,rotation:0,levelId:project.levels[0].id}];expect(validateProject(project)).toEqual([]);
     project.columns[0].width=0;expect(validateProject(project).map(i=>i.code)).toContain('INVALID_COLUMN_GEOMETRY');
