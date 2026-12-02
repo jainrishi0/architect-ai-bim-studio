@@ -40,6 +40,7 @@
   import { buildCabinetAssembly, cabinetSpecFromFurniture } from '$lib/geometry/cabinetry';
   import { generateCeilingLightLayout } from '$lib/geometry/lighting';
   import { evaluateProjectAccessibility, checkTurningSpace, type AccessibilityRuleSet } from '$lib/geometry/accessibility';
+  import { appendAuditEntry, auditHistoryCsv, parseAuditHistory, type AuditSource } from '$lib/model/audit-log';
   import { parseProjectJson, serializeProjectJson } from '$lib/model/project-io';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
@@ -76,6 +77,9 @@
   let rcpFixtureLumens = 1600;
   let accessibilityRules: AccessibilityRuleSet = { minimumDoorClearWidth: 0.9, minimumRouteClearWidth: 1.2, minimumTreadDepth: 0.28, maximumRiserHeight: 0.18, maximumRampSlope: 1/12, maximumRampRiseBetweenLandings: 0.75, turningCircleDiameter: 1.5 };
   let turningSpaceResult: string | null = null;
+  let aiProvider: 'openai' | 'anthropic' = 'openai';
+  let aiBusy = false;
+  let auditLog = [] as ReturnType<typeof parseAuditHistory>;
   let openingKind: 'door' | 'window' = 'door';
   let selectedId: string | null = null;
   let firstPoint: Point2D | null = null;
@@ -97,6 +101,7 @@
         } else { status = 'Saved project format is unsupported or malformed'; }
       }
     } catch { status = 'Autosave could not be read; starting a fresh project'; }
+    try { auditLog = parseAuditHistory(JSON.parse(localStorage.getItem('architect-ai-bim-audit-v1') ?? '[]')); } catch { auditLog = []; }
     hydrated = true;
   });
 
@@ -104,6 +109,7 @@
     try { localStorage.setItem('architect-ai-bim-project-v1', JSON.stringify({ ...project, walls, openings, rooms, furniture, finishes, dimensions, updatedAt: new Date().toISOString() })); }
     catch { /* Storage may be disabled or full; manual export remains available. */ }
   }
+  $: if (hydrated) { try { localStorage.setItem('architect-ai-bim-audit-v1', JSON.stringify(auditLog)); } catch { /* A full or disabled store does not block model editing. */ } }
   let status = 'Click once to start a wall, then click to finish';
   let canvas: SVGSVGElement;
   let importFileInput: HTMLInputElement;
@@ -431,6 +437,34 @@
     const step=exportIfc4Step({...project,walls,openings,rooms,furniture,finishes,slabs,columns,beams,stairs,ramps,railings,roofs});
     const blob=new Blob([step],{type:'application/step;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-model.ifc';a.click();URL.revokeObjectURL(url);status='IFC4 STEP semantic exchange exported · review geometry completeness before coordination use';
   }
+  function recordModelAudit(source: AuditSource, summary: string, commandCount: number, changedElementIds: string[]) {
+    try { auditLog = appendAuditEntry(auditLog,{source,summary,commandCount,changedElementIds}); }
+    catch { status='Model edit applied; audit record could not be stored'; }
+  }
+  function exportAuditHistory() {
+    const csv=auditHistoryCsv(auditLog);const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-model-audit.csv';a.click();URL.revokeObjectURL(url);status='Local model change history exported';
+  }
+  async function requestAiModelProposal() {
+    const userPrompt=prompt('Describe the BIM model change you want the AI to propose. The current project snapshot will be sent to the selected provider.');
+    if(userPrompt===null||!userPrompt.trim())return;
+    aiBusy=true;status='Requesting AI proposal · project context is being sent to '+aiProvider;
+    try {
+      const snapshot={...project,walls,openings,rooms,furniture,finishes,slabs,columns,beams,stairs,ramps,railings,roofs,dimensions,grids,wallAssemblies};
+      const response=await fetch('/api/ai/propose',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({provider:aiProvider,prompt:userPrompt,project:snapshot})});
+      const data=await response.json() as {error?:string;message?:string;commands?:unknown[];preview?:{commandCount:number;changedElementIds:string[]}};
+      if(!response.ok)throw new Error(data.error??'AI proposal request failed.');
+      if(!Array.isArray(data.commands)||!data.preview)throw new Error('AI response did not contain a validated command preview.');
+      if(data.commands.length===0){status=data.message||'AI returned no model changes';return;}
+      const summary=(data.message??'AI model change proposal').slice(0,500);
+      const changes=data.preview.changedElementIds.slice(0,20).join(', ');
+      if(!confirm('AI proposal:\n'+summary+'\n\nValidated commands: '+data.preview.commandCount+'\nChanged elements: '+changes+'\n\nApply this transaction?')){status='AI proposal discarded · no model changes applied';return;}
+      const result=applyModelTransaction(snapshot,data.commands as ModelCommand[]);
+      saveUndo();project=result.project;walls=result.project.walls;openings=result.project.openings;rooms=result.project.rooms;furniture=result.project.furniture;finishes=result.project.finishes;slabs=result.project.slabs??[];columns=result.project.columns??[];beams=result.project.beams??[];stairs=result.project.stairs??[];ramps=result.project.ramps??[];railings=result.project.railings??[];roofs=result.project.roofs??[];dimensions=result.project.dimensions??[];grids=result.project.grids??[];wallAssemblies=result.project.wallAssemblies??[];
+      recordModelAudit('ai-proposal',userPrompt,result.commandCount,result.changedElementIds);
+      status='AI-proposed BIM transaction applied · '+result.commandCount+' commands · undo available';
+    } catch(error) { status='AI proposal unavailable · '+(error instanceof Error?error.message:'provider or validation error'); }
+    finally { aiBusy=false; }
+  }
   function runValidatedModelBatch() {
     const raw=prompt('Paste a JSON array of supported model commands (reference: docs/MODEL_BATCH_COMMANDS.md). The batch is validated before application.','[]');
     if(raw===null)return;
@@ -442,6 +476,7 @@
       const result=applyModelTransaction(base,commands);
       if(!confirm('Validated '+result.commandCount+' command(s). Changed: '+result.changedElementIds.join(', ')+'. Apply this transaction?')){status='Validated model batch discarded';return;}
       saveUndo();project=result.project;walls=result.project.walls;openings=result.project.openings;rooms=result.project.rooms;furniture=result.project.furniture;finishes=result.project.finishes;slabs=result.project.slabs??[];columns=result.project.columns??[];beams=result.project.beams??[];stairs=result.project.stairs??[];ramps=result.project.ramps??[];railings=result.project.railings??[];roofs=result.project.roofs??[];dimensions=result.project.dimensions??[];grids=result.project.grids??[];wallAssemblies=result.project.wallAssemblies??[];
+      recordModelAudit('manual-batch','Manual JSON model batch',result.commandCount,result.changedElementIds);
       status='Validated model transaction applied · '+result.commandCount+' commands · undo available';
     } catch(error){status='Model batch rejected · '+(error instanceof Error?error.message:'validation failed');}
   }
@@ -555,6 +590,7 @@
       <label class="setting"><span>Grid visibility</span><input type="checkbox" bind:checked={grid} /></label>
       <div class="panel-title settings-title">LEVELS <button class="tiny">＋</button></div>
       <div class="level"><span class="level-icon">⌂</span><span><b>Ground Floor</b><small>Elevation 0.000 m</small></span><span class="active-dot"></span></div>
+      <div class="ai-tools"><label>AI provider<select bind:value={aiProvider}><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option></select></label><button onclick={requestAiModelProposal} disabled={aiBusy}>{aiBusy?'Requesting proposal…':'Propose model edits with AI ↗'}</button><small>Provider keys stay server-side. Project geometry and properties are sent to the selected provider when invoked. Every edit requires validation and approval.</small></div>
       <div class="side-bottom"><div class="tiny-label">MODEL STATUS</div><div class="model-status"><span></span> Geometry engine online</div><small>Changes are in this browser session until exported.</small></div>
     </aside>
 
@@ -709,6 +745,7 @@
         <small>These are editable screening criteria, not automatic code certification. Configure the applicable authority, occupancy and project requirements.</small>
         {#if accessibilityIssues.length}<div class="accessibility-issue-list">{#each accessibilityIssues as issue (issue.code+'-'+(issue.elementId??''))}<div><b>{issue.code.replaceAll('_',' ')}</b><small>{issue.message}</small></div>{/each}</div>{:else}<div class="validation-clean">✓ No configured door, stair or ramp threshold findings</div>{/if}
       </div>
+      <div class="panel-title right-title">MODEL CHANGE HISTORY <span>{auditLog.length}</span></div><div class="finish-list">{#if auditLog.length===0}<small>Approved AI and manual model batches will be logged in this browser.</small>{:else}{#each auditLog.slice(0,8) as entry (entry.id)}<div class="finish-row"><b>{entry.source==='ai-proposal'?'AI proposal':'Manual batch'} · {entry.commandCount} commands</b><small>{entry.summary}</small><small>{new Date(entry.createdAt).toLocaleString()} · {entry.changedElementIds.length} changed element(s)</small></div>{/each}<button class="schedule-export" onclick={exportAuditHistory}>Export complete change history CSV ↗</button>{/if}</div>
       <div class="panel-title right-title">ROOM FINISH TAKEOFF <span>{floorTakeoff.length+ceilingTakeoff.length}</span></div><div class="finish-list">
         {#if floorTakeoff.length+ceilingTakeoff.length===0}<small>Assign floor or ceiling finishes in room properties to generate procurement quantities.</small>{:else}
           {#each [...floorTakeoff.map(row=>({...row,surface:'Floor'})),...ceilingTakeoff.map(row=>({...row,surface:'Ceiling'}))] as row}
@@ -733,6 +770,7 @@
   .drawing{position:relative;flex:1;min-height:250px;margin:12px;border:1px solid #2c2d35;border-radius:6px;overflow:hidden;background:#14151a}.drawing-corner{position:absolute;top:12px;left:14px;z-index:1;color:#777984;font-size:8px;letter-spacing:1.3px;pointer-events:none}.drawing-corner span{color:#c9a66b;margin:0 5px}.canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}.canvas.grid-on{background:#15161b}.canvas.invisible{visibility:hidden}.mode-switch{display:flex;gap:3px;margin-left:auto;margin-right:12px}.mode-switch button{border:1px solid #34353d;background:#1d1e24;color:#777984;padding:5px 9px;border-radius:3px;font-size:9px}.mode-switch button.chosen{background:#342d22;color:#e1c18a;border-color:#665139}.coordinates{position:absolute;bottom:10px;left:12px;right:12px;display:flex;gap:16px;font-size:8px;letter-spacing:.7px;color:#666873;pointer-events:none}.coordinates b{color:#a4a5ad;font-weight:500}
   .statusbar{height:28px;border-top:1px solid #292a31;border-bottom:1px solid #292a31;display:flex;align-items:center;padding:0 14px;gap:6px;color:#8e9099;font-size:9px}.status-right{margin-left:auto;color:#666873;font-size:8px;letter-spacing:1px}.status-right b{color:#b6b7bd}.sep{margin:0 8px;color:#42444d}
   .bottom-panel{height:145px;flex-shrink:0;padding:12px 16px}.properties-head{display:flex;justify-content:space-between;color:#777984;font-size:9px;letter-spacing:1.2px}.properties-head i{font-style:normal;color:#c9a66b;margin:0 6px}.delete{border:0;background:none;color:#cf8e7e;font-size:9px}.properties-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:20px}.furniture-params{display:grid;grid-template-columns:repeat(6,minmax(70px,1fr));gap:6px;margin-top:9px;max-height:98px;overflow:auto}.furniture-params label{display:flex;flex-direction:column;gap:3px;color:#777984;font-size:8px}.furniture-params input{min-width:0;width:100%;background:#202127;border:1px solid #41424a;color:#ddd;padding:4px;border-radius:3px;font-size:10px}.furniture-params b{font-size:9px;color:#c9a66b;padding:4px 0}.properties-grid small{display:block;color:#747680;font-size:9px;margin-bottom:7px}.properties-grid b{font-size:12px;font-weight:500}.properties-grid .id{font-size:10px;color:#c9a66b}.empty-properties{color:#696b75;font-size:10px;margin-top:18px}
+  .ai-tools{padding:10px;border-top:1px solid #30313a;border-bottom:1px solid #30313a}.ai-tools label{display:flex;flex-direction:column;gap:5px;color:#858791;font-size:9px}.ai-tools select{background:#202127;color:#d5d5d0;border:1px solid #41424a;border-radius:4px;padding:7px;font-size:10px}.ai-tools button{width:100%;margin:8px 0 4px;background:#2e2920;border:1px solid #6b5534;color:#e3c18a;border-radius:4px;padding:8px;font-size:10px}.ai-tools button:disabled{opacity:.5}.ai-tools small{display:block;color:#777984;font-size:8px;line-height:1.5}
   .room-rcp,.accessibility-panel{padding:8px 7px;color:#9b9ca5}.room-rcp label,.accessibility-grid label{display:flex;flex-direction:column;gap:4px;color:#9b9ca5;font-size:9px}.room-rcp input,.accessibility-grid input{width:100%;min-width:0;background:#202127;border:1px solid #41424a;color:#d5d5d0;padding:5px;border-radius:3px;font-size:9px}.room-rcp{display:grid;grid-template-columns:1fr 1fr;gap:7px}.room-rcp small,.accessibility-panel>small{grid-column:1/-1;color:#777984;font-size:8px;line-height:1.5}.room-rcp .schedule-export{margin:2px 0}.accessibility-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.accessibility-issue-list{max-height:140px;overflow:auto;margin-top:8px}.accessibility-issue-list>div{padding:6px 0;border-bottom:1px solid #30313a}.accessibility-issue-list b{display:block;color:#d4b47c;font-size:9px}.accessibility-issue-list small{display:block;color:#888b94;font-size:8px;line-height:1.45;margin-top:3px}
   .roof-tool{padding:5px 10px 9px;border-bottom:1px solid #2f3038}.roof-tool label{display:flex;flex-direction:column;gap:5px;color:#838590;font-size:9px}.roof-tool select{background:#202127;color:#d5d5d0;border:1px solid #41424a;border-radius:4px;padding:7px;font-size:10px}.roof-tool .tool{margin:4px -10px 0;width:calc(100% + 20px)}
   .finish-assignment{display:flex;align-items:center;gap:12px;margin-top:13px;color:#aeb0b8;font-size:10px}.finish-assignment label{display:flex;align-items:center;gap:8px}.finish-assignment select{background:#202127;color:#d7d7d3;border:1px solid #41424a;padding:6px;border-radius:4px;max-width:220px}.finish-assignment button{background:#28251f;border:1px solid #5b4a32;color:#d6b77f;border-radius:4px;padding:6px 9px;font-size:9px}.finish-list{padding:0 7px;max-height:160px;overflow:auto}.schedule-export,.finish-editor>button{width:100%;margin:7px 0;border:1px solid #5b4a32;background:#29251f;color:#d6b77f;border-radius:4px;padding:7px;font-size:9px}.finish-editor{padding:0 6px;max-height:210px;overflow:auto}.finish-editor input,.finish-editor select{min-width:0;width:100%;background:#202127;border:1px solid #41424a;color:#d5d5d0;padding:5px;border-radius:3px;font-size:9px}.finish-editor>input{margin-bottom:5px}.finish-editor-row{display:flex;gap:5px;margin-bottom:5px}.finish-editor input[type=color]{width:36px;padding:2px}.library-finish{display:flex;align-items:center;gap:7px;padding:6px 0;border-bottom:1px solid #30313a}.library-finish>span{width:14px;height:14px;border:1px solid #5b5c64;border-radius:3px}.library-finish div{min-width:0}.library-finish b{display:block;font-size:9px;color:#bfc0c6}.library-finish small{display:block;font-size:8px;color:#777984;margin-top:3px}.library-finish button{margin-left:auto;background:none;border:0;color:#cf8e7e}.finish-list>small{color:#777984;font-size:9px;line-height:1.5}.finish-row{border-bottom:1px solid #30313a;padding:8px 0}.finish-row b{display:block;color:#c9c9c5;font-size:10px;font-weight:500}.finish-row small{display:block;color:#858791;font-size:9px;margin-top:4px}
