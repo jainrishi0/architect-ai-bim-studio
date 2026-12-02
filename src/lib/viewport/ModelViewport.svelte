@@ -57,11 +57,14 @@
     };
     for(const item of furniture){
       const g=new THREE.Group();g.position.set(item.position.x,0,-item.position.y);g.rotation.y=-item.rotation;furnitureGroup.add(g);
-      const w=item.width,d=item.depth,h=item.height;
-      if(item.kind==='sofa'){part(g,0,.18,0,w,.36,d*.92,0x77695c);part(g,0,.43,d*.32,w,.5,d*.22,0x62564c);part(g,-w*.43,.38,0,.14,.45,d*.9,0x51483f);part(g,w*.43,.38,0,.14,.45,d*.9,0x51483f);}
-      else if(item.kind==='bed'){part(g,0,.18,0,w,.32,d,0x705d4b);part(g,0,.37,0,w*.94,.12,d*.91,0xd5cbb9);part(g,0,h*.55,-d*.46,w,.75,.1,0x594c40);part(g,-w*.25,.49,-d*.28,w*.35,.12,.25,0xe7dfd2);part(g,w*.25,.49,-d*.28,w*.35,.12,.25,0xe7dfd2);}
-      else if(item.kind==='dining-table'||item.kind==='desk'){part(g,0,h-.08,0,w,.16,d,0x9b7956);for(const sx of [-1,1])for(const sz of [-1,1])part(g,sx*w*.42,h/2,sz*d*.38,.07,h-.16,.07,0x5c5145);}
-      else {part(g,0,h/2,0,w,h,d,0x8a8174);part(g,0,h*.52,d/2+.012,w*.48,.02,.02,0x4f4942);part(g,0,h*.52,d/2+.012,.025,.04,.025,0xc9a66b);}
+      const w=item.width,d=item.depth,h=item.height,p=item.parameters??{};
+      const seat=p.seatHeight??Math.min(.46,h*.55),back=p.backHeight??h*.9,arm=p.armHeight??h*.7,top=p.topThickness??.06,leg=p.legHeight??Math.max(.08,h-top),panel=p.panelThickness??.025;
+      const finish=p.finishColor??'#8a8174',fabric=p.upholsteryColor??'#77695c';
+      if(item.kind==='sofa'||item.kind==='armchair'||item.kind==='bench'){const sw=item.kind==='armchair'?w*.78:w,sd=item.kind==='bench'?d*.86:d*.82;part(g,0,seat*.48,0,sw,seat*.22,sd,fabric);part(g,0,seat+(back-seat)*.45,-d*.38,sw,Math.max(.12,back-seat),.12,fabric);if(item.kind!=='bench'){part(g,-w*.44,arm*.48,0,w*.12,arm,d*.9,finish);part(g,w*.44,arm*.48,0,w*.12,arm,d*.9,finish);}for(const sx of [-1,1])for(const sz of [-1,1])part(g,sx*w*.38,seat*.22,sz*d*.34,.045,seat*.42,.045,finish);}
+      else if(item.kind==='bed'){part(g,0,.18,0,w,.32,d,finish);part(g,0,.37,0,w*.94,.12,d*.91,0xd5cbb9);part(g,0,h*.55,-d*.46,w,.75,.1,finish);part(g,-w*.25,.49,-d*.28,w*.35,.12,.25,0xe7dfd2);part(g,w*.25,.49,-d*.28,w*.35,.12,.25,0xe7dfd2);}
+      else if(['dining-table','desk','coffee-table','side-table','vanity','kitchen-island'].includes(item.kind)){part(g,0,h-top/2,0,w,top,d,finish);for(const sx of [-1,1])for(const sz of [-1,1])part(g,sx*w*.42,leg/2,sz*d*.38,.06,Math.max(.05,leg),.06,finish);for(let n=0;n<Math.min(4,p.drawerCount??0);n++)part(g,0,h*.65-n*.09,d/2+.012,w*.35,.07,.025,finish);}
+      else if(item.kind==='dining-chair'){part(g,0,seat,0,w*.9,.07,d*.82,finish);part(g,0,back*.55,-d*.35,w*.9,Math.max(.1,back-seat),.06,finish);for(const sx of [-1,1])for(const sz of [-1,1])part(g,sx*w*.38,seat/2,sz*d*.32,.04,seat,.04,finish);}
+      else {part(g,0,h/2,0,w,h,d,finish);if(item.kind==='bookshelf'){const n=Math.max(1,p.shelfCount??4);for(let k=1;k<=n;k++)part(g,0,h*k/(n+1),0,w-panel,d-panel,panel,finish);}else{const n=Math.max(1,p.doorCount??2);for(let k=0;k<n;k++)part(g,-w/2+w*(k+.5)/n,h*.52,d/2+.012,w/n-panel,.78*h,.025,finish);for(let k=0;k<Math.min(5,p.drawerCount??0);k++)part(g,0,h*.2+k*.11,d/2+.025,w*.7,.07,.025,finish);}}
     }
   }
   onMount(()=>{
