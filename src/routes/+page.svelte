@@ -351,7 +351,7 @@
             <line x1={da.x} y1={da.y} x2={db.x} y2={db.y} stroke="#9ba7a5" stroke-width="1.4" pointer-events="none"/>
             <line x1={da.x-4} y1={da.y-4} x2={da.x+4} y2={da.y+4} stroke="#9ba7a5" stroke-width="1.5" pointer-events="none"/>
             <line x1={db.x-4} y1={db.y-4} x2={db.x+4} y2={db.y+4} stroke="#9ba7a5" stroke-width="1.5" pointer-events="none"/>
-            <text x={(da.x+db.x)/2} y={(da.y+db.y)/2-6} fill="#c7d2ce" font-size="12" text-anchor="middle" stroke="#14151a" stroke-width="3" paint-order="stroke" pointer-events="none">{dimension.label} m</text>
+            <text x={(da.x+db.x)/2} y={(da.y+db.y)/2-6} fill="#c7d2ce" font-size="12" text-anchor="middle" stroke="#14151a" stroke-width="3" paint-order="stroke" pointer-events="none">{dimension.label}</text>
           {/each}
           {#each gridSvg as axis (axis.id)}<line x1={axis.a.x} y1={axis.a.y} x2={axis.b.x} y2={axis.b.y} stroke="#7597a0" stroke-width="1.2" stroke-dasharray="8 5"/><circle cx={axis.a.x} cy={axis.a.y} r="11" fill="#24353a" stroke="#7597a0"/><text x={axis.a.x} y={axis.a.y+3} text-anchor="middle" fill="#b8d2d8" font-size="10">{axis.bubble??axis.name}</text><text x={axis.label.x} y={axis.label.y} fill="#7597a0" font-size="10">{axis.name}</text>{/each}
           {#each wallSvg as wall (wall.id)}
@@ -361,6 +361,7 @@
               <circle cx={wall.a.x} cy={wall.a.y} r="5" fill="#c9a66b"/><circle cx={wall.b.x} cy={wall.b.y} r="5" fill="#c9a66b"/>
               <text x={(wall.a.x+wall.b.x)/2+8} y={(wall.a.y+wall.b.y)/2-12} fill="#e5c48b" font-size="13">{distance(wall.start, wall.end).toFixed(2)} m</text>
             {/if}
+          {/each}
           {#each openings as opening (opening.id)}
             {@const ow = walls.find(w => w.id === opening.wallId)}
             {#if ow}
