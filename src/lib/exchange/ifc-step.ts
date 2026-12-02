@@ -1,7 +1,7 @@
 import type { Project, BIMProperty, Point2D } from '../model/types';
 import { buildMultiPlaneRoof } from '../geometry/multi-plane-roofs';
 
-export type IfcEntityType = 'IfcBuildingStorey' | 'IfcSlab' | 'IfcWall' | 'IfcOpeningElement' | 'IfcDoor' | 'IfcWindow' | 'IfcSpace' | 'IfcFurnishingElement' | 'IfcColumn' | 'IfcBeam' | 'IfcStairFlight' | 'IfcRamp' | 'IfcRailing' | 'IfcRoof';
+export type IfcEntityType = 'IfcBuildingStorey' | 'IfcDistributionElement' | 'IfcFlowSegment' | 'IfcSlab' | 'IfcWall' | 'IfcOpeningElement' | 'IfcDoor' | 'IfcWindow' | 'IfcSpace' | 'IfcFurnishingElement' | 'IfcColumn' | 'IfcBeam' | 'IfcStairFlight' | 'IfcRamp' | 'IfcRailing' | 'IfcRoof';
 export interface IfcPropertySetDraft { name: string; properties: BIMProperty[]; }
 export interface IfcEntityDraft { globalId:string; entityType:IfcEntityType; name:string; sourceId:string; storeyId?:string; propertySets:IfcPropertySetDraft[]; }
 export interface IfcExchangeDraft {
@@ -20,6 +20,8 @@ export function buildIfcExchangeDraft(project:Project):IfcExchangeDraft{
  const add=(e:IfcEntityDraft)=>{elements.push(e);if(e.storeyId&&storeys.some(s=>s.sourceId===e.storeyId))relationships.push({type:'IfcRelContainedInSpatialStructure',relatingId:e.storeyId,relatedId:e.globalId});else warnings.push('Element '+e.name+' has no resolvable storey.');};
  project.walls.forEach(w=>add({globalId:w.id,entityType:'IfcWall',name:w.id,sourceId:w.id,storeyId:w.levelId,propertySets:[{name:'Pset_WallCommon',properties:[{name:'IsExternal',value:false},...(w.properties??[])]}]}));
  project.openings.forEach(o=>{const sid=project.walls.find(w=>w.id===o.wallId)?.levelId,voidId=o.id+'-void',fillType=o.kind==='door'?'IfcDoor':'IfcWindow',props=[{name:'Width',value:o.width,unit:'project length'},{name:'Height',value:o.height,unit:'project length'},{name:'SillHeight',value:o.sill,unit:'project length'}];add({globalId:voidId,entityType:'IfcOpeningElement',name:'Opening '+o.id,sourceId:voidId,storeyId:sid,propertySets:[{name:'Pset_OpeningElementCommon',properties:props}]});add({globalId:o.id,entityType:fillType,name:o.id,sourceId:o.id,storeyId:sid,propertySets:[{name:o.kind==='door'?'Pset_DoorCommon':'Pset_WindowCommon',properties:props}]});if(project.walls.some(w=>w.id===o.wallId)){relationships.push({type:'IfcRelVoidsElement',relatingId:o.wallId,relatedId:voidId},{type:'IfcRelFillsElement',relatingId:voidId,relatedId:o.id});}else warnings.push('Opening '+o.id+' has no host wall.');});
+ (project.mepDevices??[]).forEach(d=>add({globalId:d.id,entityType:'IfcDistributionElement',name:d.name,sourceId:d.id,storeyId:d.levelId,propertySets:[{name:'Pset_DistributionElementCommon',properties:[{name:'System',value:d.system},{name:'Kind',value:d.kind},{name:'OverallWidth',value:d.width},{name:'OverallDepth',value:d.depth},{name:'OverallHeight',value:d.height},{name:'Elevation',value:d.elevation},{name:'FlowRate',value:d.flowRate??0},{name:'ElectricalLoad',value:d.electricalLoad??0}]}]}));
+ (project.mepRuns??[]).forEach(r=>add({globalId:r.id,entityType:'IfcFlowSegment',name:r.name,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_DistributionFlowElementCommon',properties:[{name:'System',value:r.system},{name:'Kind',value:r.kind},{name:'RunLength',value:Math.hypot(r.end.x-r.start.x,r.end.y-r.start.y)},{name:'Width',value:r.width},{name:'Height',value:r.height},{name:'Diameter',value:r.diameter??0},{name:'Elevation',value:r.elevation},{name:'InsulationThickness',value:r.insulationThickness??0}]}]}));
  (project.slabs??[]).forEach(s=>add({globalId:s.id,entityType:'IfcSlab',name:s.name,sourceId:s.id,storeyId:s.levelId,propertySets:[{name:'Pset_SlabCommon',properties:[{name:'Thickness',value:s.thickness},{name:'GrossArea',value:areaOf(s.polygon)} ,...(s.properties??[])]}]}));
  project.rooms.forEach(r=>add({globalId:r.id,entityType:'IfcSpace',name:r.name,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_SpaceCommon',properties:[{name:'GrossFloorArea',value:r.area,unit:'project area'},...(r.properties??[])]}]}));
  project.furniture.forEach(f=>add({globalId:f.id,entityType:'IfcFurnishingElement',name:f.kind,sourceId:f.id,storeyId:f.levelId,propertySets:[{name:'Pset_Furniture',properties:[{name:'OverallWidth',value:f.width},{name:'OverallDepth',value:f.depth},{name:'OverallHeight',value:f.height}]}]}));
@@ -154,6 +156,25 @@ export function exportIfc4Step(project:Project):string{
   for(let i=0;i<posts;i++)items.push(boxItem(len*i/(posts-1),0,railing.baseOffset,size,size,railing.height));
   for(const z of [railing.baseOffset+railing.height-size/2,railing.baseOffset+railing.height*.52])items.push(boxItem(len/2,0,z,len,size,size));
   geom.set(railing.id,{placement,shape:shapeFromItems(items)});
+ }
+ // MEP equipment and distribution runs use simplified coordination solids.
+ for(const device of project.mepDevices??[]){
+  const parent=storeyPlacementRefs.get(device.levelId);if(!parent||device.width<=0||device.depth<=0||device.height<=0)continue;
+  const placement=placeAt(parent,device.position.x,device.position.y,device.elevation,device.rotation);
+  const shape=shapeFromItems([solidItem(rectangle(device.width,device.depth,true),axisAt(0,0,0),device.height)]);
+  geom.set(device.id,{placement,shape});
+ }
+ for(const run of project.mepRuns??[]){
+  const parent=storeyPlacementRefs.get(run.levelId),dx=run.end.x-run.start.x,dy=run.end.y-run.start.y,len=Math.hypot(dx,dy);
+  if(!parent||len<=1e-6||run.width<=0||run.height<=0)continue;
+  const rotation=Math.atan2(dy,dx),placement=placeAt(parent,run.start.x,run.start.y,run.elevation,rotation);
+  let item:number;
+  if(run.kind==='pipe'&&run.diameter&&run.diameter>0){
+   const center=emit('IFCCARTESIANPOINT','(0.,0.)'),direction=emit('IFCDIRECTION','(1.,0.)'),axis2=emit('IFCAXIS2PLACEMENT2D',ref(center)+','+ref(direction));
+   const profile=emit('IFCCIRCLEPROFILEDEF','.AREA.,$,'+ref(axis2)+','+stepReal(run.diameter/2));
+   item=solidItem(profile,axisAt(len/2,0,0),len);
+  }else item=boxItem(len/2,0,0,len,run.width,run.height);
+  geom.set(run.id,{placement,shape:shapeFromItems([item])});
  }
  // Hosted door/window openings are local cuts/fills; relationship semantics are emitted below.
  for(const opening of project.openings){
