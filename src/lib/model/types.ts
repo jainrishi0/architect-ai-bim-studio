@@ -1,6 +1,19 @@
 export type LengthUnit = 'mm' | 'cm' | 'm' | 'ft' | 'in';
 
 export interface Point2D { x: number; y: number; }
+export interface MaterialFinish {
+  id: string;
+  name: string;
+  category: 'wall' | 'floor' | 'ceiling' | 'furniture' | 'other';
+  manufacturer?: string;
+  productCode?: string;
+  finish?: string;
+  colorHex: string;
+  unit: 'm²' | 'm' | 'piece';
+  coveragePerUnit?: number;
+  wastePercent?: number;
+  notes?: string;
+}
 export interface Wall {
   id: string;
   start: Point2D;
@@ -8,6 +21,7 @@ export interface Wall {
   thickness: number;
   height: number;
   levelId: string;
+  finishId?: string;
 }
 export interface Opening {
   id: string;
@@ -42,6 +56,7 @@ export interface Project {
   openings: Opening[];
   rooms: Room[];
   furniture: Furniture[];
+  finishes: MaterialFinish[];
   createdAt: string;
   updatedAt: string;
 }
@@ -58,6 +73,7 @@ export function createEmptyProject(name = 'Untitled project'): Project {
     openings: [],
     rooms: [],
     furniture: [],
+    finishes: [],
     createdAt: now,
     updatedAt: now
   };
