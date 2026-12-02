@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { createEmptyProject, type Point2D, type Wall, type Opening, type Room, type Furniture, type FurnitureKind, type MaterialFinish, type WallAssembly, type ConstructionLayer } from '$lib/model/types';
+  import { createEmptyProject, type Project, type Point2D, type Wall, type Opening, type Room, type Furniture, type FurnitureKind, type MaterialFinish, type WallAssembly, type ConstructionLayer } from '$lib/model/types';
   import { detectRooms } from '$lib/geometry/rooms';
   import { createFurniture, furnitureFootprint, FURNITURE_CATALOG } from '$lib/geometry/furniture';
   import { buildWallFinishTakeoff } from '$lib/geometry/finishes';
@@ -46,7 +46,7 @@
   let snap = true;
   let grid = true;
   let zoom = 100;
-  type Snapshot = { walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture: Furniture[]; finishes: MaterialFinish[]; dimensions: typeof dimensions; wallAssemblies: WallAssembly[]; grids: typeof grids };
+  type Snapshot = { walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture: Furniture[]; finishes: MaterialFinish[]; dimensions: typeof dimensions; wallAssemblies: WallAssembly[]; grids: typeof grids; levels: Project['levels'] };
   let undoStack: Snapshot[] = [];
   let hydrated = false;
 
@@ -80,7 +80,7 @@
     return snap ? snapPoint(raw, 0.25) : raw;
   }
   function saveUndo() {
-    undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture),finishes:structuredClone(finishes),dimensions:structuredClone(dimensions),wallAssemblies:structuredClone(wallAssemblies),grids:structuredClone(grids)}];
+    undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture),finishes:structuredClone(finishes),dimensions:structuredClone(dimensions),wallAssemblies:structuredClone(wallAssemblies),grids:structuredClone(grids),levels:structuredClone(project.levels)}];
     if(undoStack.length>80) undoStack=undoStack.slice(-80);
   }
   function pointInPolygon(point:Point2D, polygon:Point2D[]):boolean {
@@ -134,7 +134,7 @@
   }
   function addBuildingLevel() {
     const name=levelDraftName.trim();if(!name){status='Enter a storey name';return;}
-    const elevation=project.levels.reduce((max,l)=>Math.max(max,l.elevation),0)+3;
+    saveUndo();const elevation=project.levels.reduce((max,l)=>Math.max(max,l.elevation),0)+3;
     const level={id:crypto.randomUUID(),name,elevation,height:3};
     project={...project,levels:[...project.levels,level]};activeLevelId=level.id;levelDraftName='';status='Storey created at '+elevation.toFixed(2)+' m elevation';
   }
@@ -271,7 +271,7 @@
   function undo() {
     if (!undoStack.length) return;
     const previous=undoStack[undoStack.length-1];undoStack=undoStack.slice(0,-1);
-    walls=previous.walls;openings=previous.openings;rooms=previous.rooms;furniture=previous.furniture;finishes=previous.finishes;dimensions=previous.dimensions;wallAssemblies=previous.wallAssemblies;grids=previous.grids;project.grids=grids;project.wallAssemblies=wallAssemblies;project.dimensions=dimensions;project.rooms=rooms;project.furniture=furniture;project.finishes=finishes;selectedId=null;status='Undo complete';
+    walls=previous.walls;openings=previous.openings;rooms=previous.rooms;furniture=previous.furniture;finishes=previous.finishes;dimensions=previous.dimensions;wallAssemblies=previous.wallAssemblies;grids=previous.grids;project.grids=grids;project.levels=previous.levels;activeLevelId=project.levels.some(level=>level.id===activeLevelId)?activeLevelId:(project.levels[0]?.id??'');project.wallAssemblies=wallAssemblies;project.dimensions=dimensions;project.rooms=rooms;project.furniture=furniture;project.finishes=finishes;selectedId=null;status='Undo complete';
   }
   function newProject() {
     saveUndo();project = createEmptyProject('Untitled interior'); activeLevelId=project.levels[0].id; walls = []; openings = []; rooms = []; furniture = []; finishes=[]; wallAssemblies=[]; project.wallAssemblies=[]; dimensions=[]; project.dimensions=[]; grids=[]; project.grids=[]; project.rooms = []; project.furniture = []; project.finishes=[]; firstPoint = null; selectedId = null; status = 'New project created';
