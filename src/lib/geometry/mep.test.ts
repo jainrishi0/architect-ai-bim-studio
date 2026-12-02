@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkMEPCoordination, mepRunFootprint, mepRunLength, mepScheduleCsv } from './mep';
+import { checkMEPCoordination, mepDeviceFootprint, mepRunFootprint, mepRunLength, mepScheduleCsv } from './mep';
 import type { MEPDevice, MEPRun } from '../model/types';
 
 const duct: MEPRun = { id:'D-1', name:'Supply duct', kind:'duct', system:'hvac',
@@ -10,6 +10,15 @@ const diffuser: MEPDevice = { id:'DV-1', name:'Supply diffuser', kind:'diffuser'
   position:{x:1,y:0}, width:.3, depth:.3, height:.12, elevation:2.7, rotation:0, levelId:'L1', flowRate:120 };
 
 describe('MEP coordination and schedules', () => {
+  it('rotates device envelopes around their insertion point', () => {
+    const fp = mepDeviceFootprint(diffuser);
+    expect(fp).toHaveLength(4);
+    expect(fp.reduce((sum,p)=>sum+p.x,0)/4).toBeCloseTo(diffuser.position.x);
+    expect(fp.reduce((sum,p)=>sum+p.y,0)/4).toBeCloseTo(diffuser.position.y);
+    const rotated = mepDeviceFootprint({...diffuser,rotation:Math.PI/2});
+    expect(Math.abs(rotated[1].x-rotated[0].x)).toBeCloseTo(diffuser.depth);
+    expect(Math.abs(rotated[1].y-rotated[0].y)).toBeCloseTo(0);
+  });
   it('builds a centred plan footprint and computes run length', () => {
     expect(mepRunLength(duct)).toBe(4);
     expect(mepRunFootprint(duct)).toEqual([
