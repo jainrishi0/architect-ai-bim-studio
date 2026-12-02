@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { createEmptyProject } from './types';
+import { validateProject } from './validate';
+
+describe('validateProject', () => {
+  it('accepts a newly created empty project', () => {
+    expect(validateProject(createEmptyProject())).toEqual([]);
+  });
+  it('detects zero-length walls and missing levels', () => {
+    const project = createEmptyProject();
+    project.walls.push({ id: 'wall-a', start: { x: 0, y: 0 }, end: { x: 0, y: 0 }, thickness: 0.15, height: 3, levelId: 'missing' });
+    const issues = validateProject(project);
+    expect(issues.map((issue) => issue.code)).toContain('DEGENERATE_WALL');
+    expect(issues.map((issue) => issue.code)).toContain('MISSING_LEVEL');
+  });
+  it('detects orphaned and out-of-bounds openings', () => {
+    const project = createEmptyProject();
+    project.walls.push({ id: 'w', start: { x: 0, y: 0 }, end: { x: 4, y: 0 }, thickness: 0.15, height: 3, levelId: project.levels[0].id });
+    project.openings.push({ id: 'o1', wallId: 'missing', kind: 'door', offset: 0, width: 1, height: 2, sill: 0 });
+    project.openings.push({ id: 'o2', wallId: 'w', kind: 'window', offset: 3.5, width: 1, height: 1, sill: 1 });
+    const codes = validateProject(project).map((issue) => issue.code);
+    expect(codes).toContain('ORPHAN_OPENING');
+    expect(codes).toContain('OPENING_OUT_OF_HOST_BOUNDS');
+  });
+  it('detects duplicate identifiers across model categories', () => {
+    const project = createEmptyProject();
+    project.walls.push({ id: project.levels[0].id, start: { x: 0, y: 0 }, end: { x: 1, y: 0 }, thickness: 0.1, height: 2, levelId: project.levels[0].id });
+    expect(validateProject(project).some((issue) => issue.code === 'DUPLICATE_OR_EMPTY_ID')).toBe(true);
+  });
+});
