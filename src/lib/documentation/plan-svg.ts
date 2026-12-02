@@ -11,7 +11,7 @@ export function generatePlanSvg(project:Project):string {
   project.rooms.forEach(r=>points.push(...r.polygon));
   (project.grids??[]).forEach(g=>points.push(g.start,g.end));
   (project.dimensions??[]).forEach(d=>points.push(d.start,d.end));
-  project.furniture.forEach(f=>points.push(...furnitureFootprint(f)));
+  project.furniture.forEach(f=>points.push(...furnitureFootprint({...f,parameters:f.parameters??{}})));
   const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
   const minX=points.length?Math.min(...xs):-2,maxX=points.length?Math.max(...xs):2;
   const minY=points.length?Math.min(...ys):-2,maxY=points.length?Math.max(...ys):2;
@@ -31,7 +31,7 @@ export function generatePlanSvg(project:Project):string {
     for(const o of openings){const a=Math.max(cursor,o.offset-o.width/2),b=Math.min(len,o.offset+o.width/2);draw(cursor,a);if(b>a)out.push('<line x1="'+X(wall.start.x+dx*a)+'" y1="'+Y(wall.start.y+dy*a)+'" x2="'+X(wall.start.x+dx*b)+'" y2="'+Y(wall.start.y+dy*b)+'" stroke="#fff" stroke-width="'+Math.max(.04,wall.thickness+.02)+'"/>');cursor=Math.max(cursor,b);}
     draw(cursor,len);
   }
-  for(const item of project.furniture)out.push('<polygon points="'+furnitureFootprint(item).map(xy).join(' ')+'" fill="#d6cdbf" fill-opacity=".65" stroke="#776957" stroke-width=".012"/>');
+  for(const item of project.furniture)out.push('<polygon points="'+furnitureFootprint({...item,parameters:item.parameters??{}}).map(xy).join(' ')+'" fill="#d6cdbf" fill-opacity=".65" stroke="#776957" stroke-width=".012"/>');
   for(const dim of project.dimensions??[]){const length=distance(dim.start,dim.end).toFixed(dim.precision??2);out.push('<line x1="'+X(dim.start.x)+'" y1="'+Y(dim.start.y)+'" x2="'+X(dim.end.x)+'" y2="'+Y(dim.end.y)+'" stroke="#426d82" stroke-width=".008"/><text x="'+((X(dim.start.x)+X(dim.end.x))/2)+'" y="'+((Y(dim.start.y)+Y(dim.end.y))/2-.04)+'" text-anchor="middle" font-size=".10" fill="#426d82">'+escapeXml(dim.prefix??'')+escapeXml(formatLength(distance(dim.start,dim.end),project.units,dim.precision??2))+escapeXml(dim.suffix??'')+'</text>');}
   for(const room of project.rooms){const center=room.polygon.reduce((a,p)=>({x:a.x+p.x/room.polygon.length,y:a.y+p.y/room.polygon.length}),{x:0,y:0});out.push('<text x="'+X(center.x)+'" y="'+Y(center.y)+'" text-anchor="middle" font-size=".14" fill="#333">'+escapeXml(room.name)+' - '+room.area.toFixed(2)+' m2</text>');}
   out.push('<text x="'+pad+'" y="'+(height-pad*.3)+'" font-size=".12" fill="#555">'+escapeXml(project.name)+' | Model-derived plan | SVG</text></svg>');
