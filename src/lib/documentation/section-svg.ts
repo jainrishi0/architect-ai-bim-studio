@@ -34,6 +34,13 @@ export function generateSectionSvg(project:Project,line:SectionLine):string {
  for(const slab of project.slabs??[]){const rings=[slab.polygon,...(slab.holes??[])],ts=[0,1,...rings.flatMap(ringCuts)].sort((a,b)=>a-b),level=project.levels.find(l=>l.id===slab.levelId)?.elevation??0;for(let i=0;i<ts.length-1;i++){const a=ts[i],b=ts[i+1];if(b-a<1e-7)continue;const t=(a+b)/2,p={x:line.start.x+vx*t,y:line.start.y+vy*t};if(!inside(p,slab.polygon)||(slab.holes??[]).some(h=>inside(p,h)))continue;out.push(`<rect x="${X(a*len)}" y="${Y(level)}" width="${(b-a)*len}" height="${Math.max(.01,slab.thickness)}" fill="#c5bcae" stroke="#635d53" stroke-width=".02"/>`);}}
 
  for(const level of project.levels){out.push(`<line x1="${X(0)}" y1="${Y(level.elevation)}" x2="${X(len)}" y2="${Y(level.elevation)}" stroke="#777" stroke-width=".018" stroke-dasharray=".12 .08"/><text x="${X(0)}" y="${Y(level.elevation)-.08}" font-size=".14" fill="#555">${esc(level.name)} ${formatLength(level.elevation,project.units,2)}</text>`);}
+ for(const ramp of project.ramps??[]){
+  const sx=Math.cos(ramp.rotation),sy=Math.sin(ramp.rotation),cross=sx*(line.start.y-ramp.position.y)-sy*(line.start.x-ramp.position.x),dot=sx*vx/len+sy*vy/len;
+  if(Math.abs(dot)<.9||Math.abs(cross)>ramp.width/2)continue;
+  const level=project.levels.find(l=>l.id===ramp.levelId)?.elevation??0,baseT=((ramp.position.x-line.start.x)*vx+(ramp.position.y-line.start.y)*vy)/(len*len),t0=baseT*len,t1=t0+ramp.run*dot,z0=level,z1=level+ramp.rise;
+  const pts=[`${X(t0)},${Y(z0)}`,`${X(t1)},${Y(z1)}`,`${X(t1)},${Y(z1-ramp.thickness)}`,`${X(t0)},${Y(z0-ramp.thickness)}`];
+  out.push(`<polygon points="${pts.join(' ')}" fill="#8ba7a1" fill-opacity=".65" stroke="#4e6f68" stroke-width=".025"/><text x="${X((t0+t1)/2)}" y="${Y(Math.max(z0,z1))-.08}" text-anchor="middle" font-size=".12" fill="#42635c">${esc(ramp.id)} · slope ${(ramp.rise/ramp.run*100).toFixed(1)}%</text>`);
+ }
  for(const stair of project.stairs??[]){
   const sx=Math.cos(stair.rotation),sy=Math.sin(stair.rotation),cross=sx*(line.start.y-stair.position.y)-sy*(line.start.x-stair.position.x);
   const dot=sx*vx/len+sy*vy/len;if(Math.abs(dot)<.9||Math.abs(cross)>stair.width/2)continue;
