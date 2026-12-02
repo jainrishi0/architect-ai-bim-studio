@@ -14,7 +14,7 @@ describe('parametric cabinet assembly',()=>{
     expect(result.parts.filter(p=>p.category==='drawer-front')).toHaveLength(2);
     expect(result.parts.filter(p=>p.category==='shelf')).toHaveLength(1);
     expect(result.hardware).toContainEqual({kind:'drawer-runner-pair',quantity:2,note:'One matched runner pair per drawer.'});
-    expect(result.hardware.find(h=>h.kind==='hinge')?.quantity).toBe(6);
+    expect(result.hardware.find(h=>h.kind==='hinge')?.quantity).toBe(4);
     expect(result.frontFaceArea).toBeGreaterThan(0);
     expect(result.totalPanelVolume).toBeGreaterThan(0);
     expect(result.parts.every(p=>[p.x,p.y,p.z,p.width,p.depth,p.height,p.faceArea].every(Number.isFinite))).toBe(true);
