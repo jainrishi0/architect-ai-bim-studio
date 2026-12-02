@@ -40,7 +40,7 @@ export function generateSectionSvg(project:Project,line:SectionLine):string {
   for(let i=0;i<ts.length-1;i++){const a=ts[i],b=ts[i+1];if(b-a<1e-7)continue;const mid=(a+b)/2,p={x:line.start.x+vx*mid,y:line.start.y+vy*mid};if(!inside(p,roof.polygon))continue;
    const p0={x:line.start.x+vx*a,y:line.start.y+vy*a},p1={x:line.start.x+vx*b,y:line.start.y+vy*b},z0=level+roofElevationAt(roof,p0),z1=level+roofElevationAt(roof,p1);
    const pts=[`${X(a*len)},${Y(z0)}`,`${X(b*len)},${Y(z1)}`,`${X(b*len)},${Y(z1-roof.thickness)}`,`${X(a*len)},${Y(z0-roof.thickness)}`];
-   out.push(`<polygon points="${pts.join(' ')}" fill="#8b8d9c" fill-opacity=".55" stroke="#656777" stroke-width=".025"/><text x="${X((a+b)*len/2)}" y="${Y(Math.max(z0,z1))-.08}" text-anchor="middle" font-size=".12" fill="#5b5d6d">${esc(roof.name)} · ${roof.pitchDegrees}°</text>`);
+   out.push(`<polygon points="${pts.join(' ')}" fill="#8b8d9c" fill-opacity=".55" stroke="#656777" stroke-width=".025"/><text x="${X((a+b)*len/2)}" y="${Y(Math.max(z0,z1))-.08}" text-anchor="middle" font-size=".12" fill="#5b5d6d">${esc(roof.id)} · ${esc(roof.name)} · ${roof.pitchDegrees}°</text>`);
   }
  }
  for(const railing of project.railings??[]){
