@@ -13,6 +13,7 @@
   import { gridLabelPosition } from '$lib/geometry/grids';
   import { formatLength } from '$lib/geometry/length-format';
   import { buildAssemblyTakeoff } from '$lib/geometry/assembly-takeoff';
+  import { buildWallSchedule } from '$lib/geometry/wall-schedule';
   import { generatePlanSvg } from '$lib/documentation/plan-svg';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
@@ -175,9 +176,15 @@
     const csv=rows.map(row=>row.map(value=>'\"'+value.replaceAll('\"','\"\"')+'\"').join(',')).join('\\n'); const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='architect-ai-room-finish-schedule.csv'; a.click(); URL.revokeObjectURL(url); status='Room finish schedule exported';
   }
   $: assemblyTakeoff = buildAssemblyTakeoff({ ...project, walls, openings, wallAssemblies, finishes });
+  $: wallSchedule = buildWallSchedule({ ...project, walls, openings, wallAssemblies, finishes });
   $: modelIssues = [...validateProject({ ...project, walls, openings, rooms, furniture, finishes }), ...checkFurnitureOverlaps(furniture)];
   $: modelErrorCount = modelIssues.filter(issue => issue.severity === 'error').length;
   $: modelWarningCount = modelIssues.filter(issue => issue.severity === 'warning').length;
+  function exportWallSchedule() {
+    const rows=[['Wall ID','Level','Length m','Height m','Thickness m','Gross area m2','Opening area m2','Net area m2','Assembly','Finish'],...wallSchedule.map(r=>[r.wallId,r.level,r.length.toFixed(3),r.height.toFixed(3),r.thickness.toFixed(3),r.grossArea.toFixed(2),r.openingArea.toFixed(2),r.netArea.toFixed(2),r.assembly,r.finish])];
+    const csv=rows.map(row=>row.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(',')).join('\n');
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-wall-schedule.csv';a.click();URL.revokeObjectURL(url);status='Wall schedule exported';
+  }
   function exportAssemblyTakeoff() {
     const rows=[['Assembly','Layer','Material','Thickness m','Net area m2','Order area m2','Volume m3','Waste %'],...assemblyTakeoff.map(r=>[r.assemblyName,r.layerName,r.material,r.thickness.toFixed(3),r.netArea.toFixed(2),r.orderArea.toFixed(2),r.volume.toFixed(3),String(r.wastePercent)])];
     const csv=rows.map(row=>row.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(',')).join('\n');
@@ -436,6 +443,7 @@
           </div>
         {/each}
       </div>
+      <div class="panel-title right-title">WALL SCHEDULE <span>{wallSchedule.length}</span></div><div class="finish-list">{#if wallSchedule.length===0}<small>Draw walls to create a wall schedule.</small>{:else}{#each wallSchedule as row (row.wallId)}<div class="finish-row"><b>{row.level} · {row.assembly}</b><small>{row.length.toFixed(2)} m long · {row.height.toFixed(2)} m high · {(row.thickness*1000).toFixed(0)} mm</small><small>Gross {row.grossArea.toFixed(2)} m² · openings {row.openingArea.toFixed(2)} m² · net {row.netArea.toFixed(2)} m²</small><small>Finish: {row.finish}</small></div>{/each}<button class="schedule-export" onclick={exportWallSchedule}>Export wall schedule CSV ↗</button>{/if}</div>
       <div class="panel-title right-title">ASSEMBLY TAKEOFF <span>{assemblyTakeoff.length}</span></div><div class="finish-list">{#if assemblyTakeoff.length===0}<small>Assign a layered wall assembly to generate net material area and layer volume quantities.</small>{:else}{#each assemblyTakeoff as row (row.assemblyId+'-'+row.layerId)}<div class="finish-row"><b>{row.assemblyName} · {row.layerName}</b><small>{row.material} · {(row.thickness*1000).toFixed(0)} mm</small><small>Net {row.netArea.toFixed(2)} m² · order {row.orderArea.toFixed(2)} m²</small><small>Volume {row.volume.toFixed(3)} m³ · {row.wastePercent}% waste</small></div>{/each}<button class="schedule-export" onclick={exportAssemblyTakeoff}>Export layered takeoff CSV ↗</button>{/if}</div>
       <div class="panel-title right-title">MODEL CHECK <span>{modelIssues.length}</span></div>
       <div class="validation-panel">
