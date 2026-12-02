@@ -6,6 +6,8 @@ export interface CirculationRouteOptions {
   end: Point2D;
   obstacles?: CirculationObstacle[];
   boundary?: Point2D[];
+  /** Doorway spans on the boundary where the circulation centreline may cross. */
+  boundaryGates?: { start:Point2D; end:Point2D }[];
   clearWidth: number;
   cellSize?: number;
   edgePadding?: number;
@@ -35,10 +37,31 @@ function insidePolygon(point: Point2D, polygon: Point2D[]): boolean {
   }
   return inside;
 }
-function boundaryClearance(point: Point2D, boundary: Point2D[]): number {
-  let clearance = Infinity;
-  for (let i = 0; i < boundary.length; i++) clearance = Math.min(clearance,
-    pointSegmentDistance(point, boundary[i], boundary[(i + 1) % boundary.length]));
+function boundaryClearance(point:Point2D,boundary:Point2D[],gates:{start:Point2D;end:Point2D}[]=[]):number {
+  let clearance=Infinity;
+  for(let i=0;i<boundary.length;i++){
+    const a=boundary[i],b=boundary[(i+1)%boundary.length],dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy;
+    if(len2<1e-12)continue;
+    const spans:{start:number;end:number}[]=[];
+    for(const gate of gates){
+      if(pointSegmentDistance(gate.start,a,b)>.03||pointSegmentDistance(gate.end,a,b)>.03)continue;
+      const t0=((gate.start.x-a.x)*dx+(gate.start.y-a.y)*dy)/len2;
+      const t1=((gate.end.x-a.x)*dx+(gate.end.y-a.y)*dy)/len2;
+      const start=Math.max(0,Math.min(t0,t1)),end=Math.min(1,Math.max(t0,t1));
+      if(end>start+1e-8)spans.push({start,end});
+    }
+    spans.sort((x,y)=>x.start-y.start);
+    const merged:{start:number;end:number}[]=[];
+    for(const span of spans){const last=merged[merged.length-1];if(last&&span.start<=last.end+1e-8)last.end=Math.max(last.end,span.end);else merged.push({...span});}
+    const segments:{start:number;end:number}[]=[];let cursor=0;
+    for(const span of merged){if(span.start>cursor+1e-8)segments.push({start:cursor,end:span.start});cursor=Math.max(cursor,span.end);}
+    if(cursor<1-1e-8)segments.push({start:cursor,end:1});
+    for(const segment of segments){
+      const p0={x:a.x+dx*segment.start,y:a.y+dy*segment.start};
+      const p1={x:a.x+dx*segment.end,y:a.y+dy*segment.end};
+      clearance=Math.min(clearance,pointSegmentDistance(point,p0,p1));
+    }
+  }
   return clearance;
 }
 function obstacleClearance(point: Point2D, polygon: Point2D[]): number {
@@ -88,7 +111,7 @@ export function routeCirculation(options: CirculationRouteOptions): CirculationR
     y: Math.max(0, Math.min(rows - 1, Math.floor((p.y - minY) / cell))) });
   const blocked = (x: number, y: number): boolean => {
     const p = pointAt(x, y);
-    if (boundary && (!insidePolygon(p, boundary) || boundaryClearance(p, boundary) + 1e-7 < halfWidth)) return true;
+    if (boundary && (!insidePolygon(p, boundary) || boundaryClearance(p, boundary, options.boundaryGates) + 1e-7 < halfWidth)) return true;
     return obstacles.some((obstacle) => obstacleClearance(p, obstacle.polygon) + 1e-7 < halfWidth);
   };
   const start = indexAt(options.start), end = indexAt(options.end);
