@@ -35,12 +35,17 @@ export function validateProject(project: Project): ModelIssue[] {
     const length = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y);
     if (!Number.isFinite(length) || length <= 1e-6) issues.push({ code: 'DEGENERATE_WALL', severity: 'error', elementId: wall.id, message: 'Wall length must be greater than zero.' });
     if (!Number.isFinite(wall.thickness) || wall.thickness <= 0 || !Number.isFinite(wall.height) || wall.height <= 0) issues.push({ code: 'INVALID_WALL_DIMENSIONS', severity: 'error', elementId: wall.id, message: 'Wall thickness and height must be positive finite values.' });
+    if (![wall.start.x, wall.start.y, wall.end.x, wall.end.y].every(Number.isFinite)) issues.push({ code: 'NON_FINITE_WALL_COORDINATE', severity: 'error', elementId: wall.id, message: 'Wall endpoints must contain finite coordinates.' });
+    if (wall.finishId && !project.finishes.some((finish) => finish.id === wall.finishId)) issues.push({ code: 'UNKNOWN_WALL_FINISH', severity: 'warning', elementId: wall.id, message: 'Assigned wall finish is missing from the project library.' });
     if (wall.assemblyId && !project.wallAssemblies?.some((assembly) => assembly.id === wall.assemblyId)) issues.push({ code: 'UNKNOWN_WALL_ASSEMBLY', severity: 'warning', elementId: wall.id, message: 'Assigned wall assembly is missing.' });
   });
   project.openings.forEach((opening) => {
     register(opening.id, 'Opening');
     const wall = project.walls.find((candidate) => candidate.id === opening.wallId);
     if (!wall) { issues.push({ code: 'ORPHAN_OPENING', severity: 'error', elementId: opening.id, message: 'Opening host wall does not exist.' }); return; }
+    if (![opening.offset, opening.width, opening.height, opening.sill].every(Number.isFinite)) {
+      issues.push({ code: 'NON_FINITE_OPENING', severity: 'error', elementId: opening.id, message: 'Opening placement and dimensions must be finite numbers.' }); return;
+    }
     const wallLength = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y);
     if (opening.offset < 0 || opening.width <= 0 || opening.offset + opening.width > wallLength + 1e-6 || opening.height <= 0 || opening.sill < 0 || opening.sill + opening.height > wall.height + 1e-6) {
       issues.push({ code: 'OPENING_OUT_OF_HOST_BOUNDS', severity: 'error', elementId: opening.id, message: 'Opening dimensions or placement exceed its host wall.' });
@@ -49,11 +54,29 @@ export function validateProject(project: Project): ModelIssue[] {
   project.rooms.forEach((room) => {
     register(room.id, 'Room');
     if (room.polygon.length < 3 || !Number.isFinite(room.area) || room.area <= 0) issues.push({ code: 'INVALID_ROOM_GEOMETRY', severity: 'warning', elementId: room.id, message: 'Room needs a valid polygon and positive area.' });
+    if (room.polygon.some((point) => !Number.isFinite(point.x) || !Number.isFinite(point.y))) issues.push({ code: 'NON_FINITE_ROOM_COORDINATE', severity: 'error', elementId: room.id, message: 'Room boundary contains a non-finite point.' });
+    for (const finishId of [room.floorFinishId, room.ceilingFinishId, room.wallFinishId]) if (finishId && !project.finishes.some((finish) => finish.id === finishId)) issues.push({ code: 'UNKNOWN_ROOM_FINISH', severity: 'warning', elementId: room.id, message: 'Room references a finish missing from the project library.' });
     if (!levelIds.has(room.levelId)) issues.push({ code: 'MISSING_LEVEL', severity: 'error', elementId: room.id, message: 'Room references a level that does not exist.' });
+  });
+  project.finishes.forEach((finish) => {
+    register(finish.id, 'Material finish');
+    if (!finish.name.trim() || !/^#[0-9a-fA-F]{6}$/.test(finish.colorHex)) issues.push({ code: 'INVALID_FINISH_METADATA', severity: 'warning', elementId: finish.id, message: 'Material finish needs a name and six-digit hexadecimal color.' });
+    if (finish.unitCost !== undefined && (!Number.isFinite(finish.unitCost) || finish.unitCost < 0)) issues.push({ code: 'INVALID_FINISH_COST', severity: 'warning', elementId: finish.id, message: 'Finish unit cost must be non-negative and finite.' });
+  });
+  project.dimensions?.forEach((dimension) => {
+    register(dimension.id, 'Dimension');
+    if (![dimension.start.x, dimension.start.y, dimension.end.x, dimension.end.y, dimension.offset].every(Number.isFinite) || Math.hypot(dimension.end.x-dimension.start.x,dimension.end.y-dimension.start.y)<=1e-6) issues.push({ code: 'INVALID_DIMENSION_GEOMETRY', severity: 'error', elementId: dimension.id, message: 'Dimension needs finite coordinates and distinct endpoints.' });
+    if (!levelIds.has(dimension.levelId)) issues.push({ code: 'MISSING_LEVEL', severity: 'error', elementId: dimension.id, message: 'Dimension references a missing level.' });
+  });
+  project.annotations?.forEach((annotation) => {
+    register(annotation.id, 'Annotation');
+    if (!annotation.text.trim() || !Number.isFinite(annotation.position.x) || !Number.isFinite(annotation.position.y)) issues.push({ code: 'INVALID_ANNOTATION', severity: 'warning', elementId: annotation.id, message: 'Annotation text and position must be valid.' });
+    if (!levelIds.has(annotation.levelId)) issues.push({ code: 'MISSING_LEVEL', severity: 'error', elementId: annotation.id, message: 'Annotation references a missing level.' });
   });
   project.furniture.forEach((item) => {
     register(item.id, 'Furniture');
     if (![item.width, item.depth, item.height].every((value) => Number.isFinite(value) && value > 0)) issues.push({ code: 'INVALID_FURNITURE_DIMENSIONS', severity: 'error', elementId: item.id, message: 'Furniture dimensions must be positive and finite.' });
+    if (![item.position.x, item.position.y, item.rotation].every(Number.isFinite)) issues.push({ code: 'NON_FINITE_FURNITURE_PLACEMENT', severity: 'error', elementId: item.id, message: 'Furniture position and rotation must be finite.' });
     if (!levelIds.has(item.levelId)) issues.push({ code: 'MISSING_LEVEL', severity: 'error', elementId: item.id, message: 'Furniture references a level that does not exist.' });
   });
   return issues;
