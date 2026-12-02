@@ -78,8 +78,19 @@ export interface Railing {
 export interface Ramp {
   id:string; position:Point2D; width:number; run:number; rise:number; thickness:number; rotation:number; levelId:string; finishId?:string; properties?:BIMProperty[];
 }
+export interface StairFlightPath {
+  id:string; path:Point2D[]; width:number; rise:number; risers:number;
+}
+export interface StairLanding {
+  afterFlightId:string; depth:number; width?:number;
+}
 export interface Stair {
-  id:string; position:Point2D; width:number; run:number; rise:number; risers:number; rotation:number; levelId:string; finishId?:string; properties?:BIMProperty[];
+  id:string; position:Point2D; width:number; run:number; rise:number; risers:number; rotation:number; levelId:string;
+  /** Optional ordered path-based flights for switchback, dog-leg and sampled curved stair assemblies. */
+  flights?:StairFlightPath[];
+  /** Intermediate horizontal landings between path-based flights. */
+  landings?:StairLanding[];
+  finishId?:string; properties?:BIMProperty[];
 }
 export interface Beam {
   id:string; start:Point2D; end:Point2D; width:number; depth:number; levelId:string; elevationOffset:number; finishId?:string; properties?:BIMProperty[];
