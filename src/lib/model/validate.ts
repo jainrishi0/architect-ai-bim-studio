@@ -59,6 +59,12 @@ export function validateProject(project: Project): ModelIssue[] {
     if (!levelIds.has(slab.levelId)) issues.push({code:'MISSING_LEVEL',severity:'error',elementId:slab.id,message:'Slab references a level that does not exist.'});
     if (slab.finishId&&!project.finishes.some(finish=>finish.id===slab.finishId)) issues.push({code:'UNKNOWN_SLAB_FINISH',severity:'warning',elementId:slab.id,message:'Slab finish is missing from the material library.'});
   });
+  project.stairs?.forEach(stair=>{
+    register(stair.id,'Stair');
+    if(!levelIds.has(stair.levelId))issues.push({code:'MISSING_LEVEL',severity:'error',elementId:stair.id,message:'Stair references a level that does not exist.'});
+    if(![stair.position.x,stair.position.y,stair.width,stair.run,stair.rise,stair.rotation,stair.risers].every(Number.isFinite)||stair.width<=0||stair.run<=0||stair.rise<=0||!Number.isInteger(stair.risers)||stair.risers<1)issues.push({code:'INVALID_STAIR_GEOMETRY',severity:'error',elementId:stair.id,message:'Stair needs finite positive dimensions and a positive integer riser count.'});
+    if(stair.finishId&&!project.finishes.some(f=>f.id===stair.finishId))issues.push({code:'UNKNOWN_STAIR_FINISH',severity:'warning',elementId:stair.id,message:'Stair finish is missing from the material library.'});
+  });
   project.beams?.forEach(beam=>{
     register(beam.id,'Beam');
     if(!levelIds.has(beam.levelId))issues.push({code:'MISSING_LEVEL',severity:'error',elementId:beam.id,message:'Beam references a level that does not exist.'});
