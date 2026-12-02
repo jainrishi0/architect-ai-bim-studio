@@ -7,7 +7,7 @@ describe('multi-view construction drawing set',()=>{
     const p=createEmptyProject('Courtyard House'),level=p.levels[0].id;
     p.walls=[{id:'W-01',start:{x:0,y:0},end:{x:5,y:0},thickness:.15,height:3,levelId:level}];
     p.openings=[{id:'D-01',wallId:'W-01',kind:'door',offset:2,width:.9,height:2.1,sill:0}];
-    p.rooms=[{id:'R-01',name:'Living',polygon:[{x:0,y:0},{x:5,y:0},{x:5,y:4},{x:0,y:4}],area:20,levelId:level}];
+    p.rooms=[{id:'R-01',name:'Living',polygon:[{x:0,y:0},{x:5,y:0},{x:5,y:4},{x:0,y:4}],area:20,perimeter:18,levelId:level}];
     const result=generateConstructionSet(p,{revision:'C',status:'ISSUED FOR COORDINATION',date:'2026-12-02'});
     expect(result.pages.map(x=>x.kind)).toEqual(['plan','section','section','elevation','schedule','schedule','cover']);
     expect(result.html).toContain('@page{size:A3 landscape');
