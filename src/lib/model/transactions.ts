@@ -1,4 +1,4 @@
-import type { Project, Wall, Furniture, Opening, Room, FloorSlab, Column, Beam } from './types';
+import type { Project, Wall, Furniture, Opening, Room, FloorSlab, Column, Beam, Stair } from './types';
 import { validateProject, type ModelIssue } from './validate';
 
 export type ModelCommand =
@@ -11,6 +11,9 @@ export type ModelCommand =
   | { type:'add-room'; room:Room }
   | { type:'update-room'; roomId:string; patch:Partial<Pick<Room,'name'|'polygon'|'levelId'|'floorFinishId'|'ceilingFinishId'|'wallFinishId'|'properties'>> }
   | { type:'delete-room'; roomId:string }
+  | { type:'add-stair'; stair:Stair }
+  | { type:'update-stair'; stairId:string; patch:Partial<Pick<Stair,'position'|'width'|'run'|'rise'|'risers'|'rotation'|'levelId'|'finishId'|'properties'>> }
+  | { type:'delete-stair'; stairId:string }
   | { type:'add-beam'; beam:Beam }
   | { type:'update-beam'; beamId:string; patch:Partial<Pick<Beam,'start'|'end'|'width'|'depth'|'levelId'|'elevationOffset'|'finishId'|'properties'>> }
   | { type:'delete-beam'; beamId:string }
@@ -69,6 +72,16 @@ export function applyModelTransaction(project:Project,commands:ModelCommand[]):M
       case 'delete-room':
         if(!draft.rooms.some(r=>r.id===command.roomId))throw new ModelTransactionError('Target room was not found.');
         draft.rooms=draft.rooms.filter(r=>r.id!==command.roomId);changed.add(command.roomId);break;
+      case 'add-stair':
+        if((draft.stairs??[]).some(st=>st.id===command.stair.id))throw new ModelTransactionError('Stair ID already exists.');
+        draft.stairs=[...(draft.stairs??[]),structuredClone(command.stair)];changed.add(command.stair.id);break;
+      case 'update-stair':{
+        const stair=draft.stairs?.find(st=>st.id===command.stairId);if(!stair)throw new ModelTransactionError('Target stair was not found.');
+        Object.assign(stair,structuredClone(command.patch));changed.add(command.stairId);break;
+      }
+      case 'delete-stair':
+        if(!(draft.stairs??[]).some(st=>st.id===command.stairId))throw new ModelTransactionError('Target stair was not found.');
+        draft.stairs=(draft.stairs??[]).filter(st=>st.id!==command.stairId);changed.add(command.stairId);break;
       case 'add-beam':
         if((draft.beams??[]).some(b=>b.id===command.beam.id))throw new ModelTransactionError('Beam ID already exists.');
         draft.beams=[...(draft.beams??[]),structuredClone(command.beam)];changed.add(command.beam.id);break;
