@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { createEmptyProject, type Project, type Point2D, type Wall, type Opening, type Room, type Furniture, type FurnitureKind, type MaterialFinish, type WallAssembly, type ConstructionLayer, type FloorSlab } from '$lib/model/types';
+  import { createEmptyProject, type Project, type Point2D, type Wall, type Opening, type Room, type Furniture, type FurnitureKind, type MaterialFinish, type WallAssembly, type ConstructionLayer, type FloorSlab, type Column } from '$lib/model/types';
   import { detectRooms } from '$lib/geometry/rooms';
   import { createFurniture, furnitureFootprint, FURNITURE_CATALOG } from '$lib/geometry/furniture';
   import { buildWallFinishTakeoff } from '$lib/geometry/finishes';
@@ -26,11 +26,12 @@
   import { exportIfc4Step } from '$lib/exchange/ifc-step';
   import { applyModelTransaction, type ModelCommand } from '$lib/model/transactions';
   import { openingScheduleCsv } from '$lib/geometry/opening-schedule';
+  import { columnFootprint } from '$lib/geometry/columns';
   import { parseProjectJson, serializeProjectJson } from '$lib/model/project-io';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
 
-  type Tool = 'select' | 'wall' | 'opening' | 'room' | 'furniture' | 'dimension' | 'grid';
+  type Tool = 'select' | 'wall' | 'opening' | 'room' | 'furniture' | 'dimension' | 'grid' | 'column';
   let project = createEmptyProject('Untitled interior');
   let tool: Tool = 'wall';
   let activeLevelId = project.levels[0].id;
@@ -40,6 +41,7 @@
   let openings: Opening[] = [];
   let rooms: Room[] = [];
   let slabs: FloorSlab[] = project.slabs ?? [];
+  let columns: Column[] = project.columns ?? [];
   let furniture: Furniture[] = [];
   let finishes: MaterialFinish[] = [];
   let dimensions = project.dimensions ?? [];
@@ -58,7 +60,7 @@
   let snap = true;
   let grid = true;
   let zoom = 100;
-  type Snapshot = { walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture: Furniture[]; finishes: MaterialFinish[]; slabs: FloorSlab[]; dimensions: typeof dimensions; wallAssemblies: WallAssembly[]; grids: typeof grids; levels: Project['levels']; sheets: NonNullable<Project['sheets']> };
+  type Snapshot = { walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture: Furniture[]; finishes: MaterialFinish[]; slabs: FloorSlab[]; dimensions: typeof dimensions; wallAssemblies: WallAssembly[]; grids: typeof grids; levels: Project['levels']; sheets: NonNullable<Project['sheets']>; columns: Column[] };
   let undoStack: Snapshot[] = [];
   let hydrated = false;
 
@@ -68,7 +70,7 @@
       if (saved) {
         const data = migrateProjectData(JSON.parse(saved));
         if (data) {
-          project = data; dimensions = data.dimensions ?? []; grids = data.grids ?? []; wallAssemblies = data.wallAssemblies ?? []; activeLevelId = data.levels[0]?.id ?? activeLevelId; slabs = data.slabs ?? [];  walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; furniture = Array.isArray(data.furniture) ? data.furniture : []; finishes = Array.isArray(data.finishes) ? data.finishes : []; project.rooms = rooms; project.furniture = furniture; project.finishes = finishes; status = 'Project restored · schema-v1 fields normalized';
+          project = data; dimensions = data.dimensions ?? []; grids = data.grids ?? []; wallAssemblies = data.wallAssemblies ?? []; activeLevelId = data.levels[0]?.id ?? activeLevelId; slabs = data.slabs ?? []; columns=data.columns??[]; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; furniture = Array.isArray(data.furniture) ? data.furniture : []; finishes = Array.isArray(data.finishes) ? data.finishes : []; project.rooms = rooms; project.furniture = furniture; project.finishes = finishes; status = 'Project restored · schema-v1 fields normalized';
         } else { status = 'Saved project format is unsupported or malformed'; }
       }
     } catch { status = 'Autosave could not be read; starting a fresh project'; }
@@ -95,7 +97,7 @@
     return modelSnap ?? snapPoint(raw, 0.25);
   }
   function saveUndo() {
-    undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture),finishes:structuredClone(finishes),slabs:structuredClone(slabs),dimensions:structuredClone(dimensions),wallAssemblies:structuredClone(wallAssemblies),grids:structuredClone(grids),levels:structuredClone(project.levels),sheets:structuredClone(project.sheets??[])}];
+    undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture),finishes:structuredClone(finishes),slabs:structuredClone(slabs),dimensions:structuredClone(dimensions),wallAssemblies:structuredClone(wallAssemblies),grids:structuredClone(grids),levels:structuredClone(project.levels),sheets:structuredClone(project.sheets??[]),columns:structuredClone(columns)}];
     if(undoStack.length>80) undoStack=undoStack.slice(-80);
   }
   function pointInPolygon(point:Point2D, polygon:Point2D[]):boolean {
@@ -306,20 +308,20 @@
     const deletingWall=walls.some(w=>w.id===selectedId);
     walls=walls.filter(w=>w.id!==selectedId);if(deletingWall)openings=openings.filter(o=>o.wallId!==selectedId);
     furniture=furniture.filter(item=>item.id!==selectedId);project.furniture=furniture;
-    slabs=slabs.filter(slab=>slab.id!==selectedId);project.slabs=slabs;grids=grids.filter(axis=>axis.id!==selectedId);project.grids=grids;dimensions=dimensions.filter(dim=>dim.id!==selectedId);project.dimensions=dimensions;
+    slabs=slabs.filter(slab=>slab.id!==selectedId);project.slabs=slabs;columns=columns.filter(column=>column.id!==selectedId);project.columns=columns;grids=grids.filter(axis=>axis.id!==selectedId);project.grids=grids;dimensions=dimensions.filter(dim=>dim.id!==selectedId);project.dimensions=dimensions;
     rooms=rooms.filter(room=>room.id!==selectedId);project.rooms=rooms;selectedId=null;status='Selected model element deleted';
   }
   function undo() {
     if (!undoStack.length) return;
     const previous=undoStack[undoStack.length-1];undoStack=undoStack.slice(0,-1);
-    walls=previous.walls;openings=previous.openings;rooms=previous.rooms;furniture=previous.furniture;finishes=previous.finishes;dimensions=previous.dimensions;wallAssemblies=previous.wallAssemblies;grids=previous.grids;project.grids=grids;project.levels=previous.levels;project.sheets=previous.sheets;slabs=previous.slabs;project.slabs=slabs;activeLevelId=project.levels.some(level=>level.id===activeLevelId)?activeLevelId:(project.levels[0]?.id??'');project.wallAssemblies=wallAssemblies;project.dimensions=dimensions;project.rooms=rooms;project.furniture=furniture;project.finishes=finishes;selectedId=null;status='Undo complete';
+    walls=previous.walls;openings=previous.openings;rooms=previous.rooms;furniture=previous.furniture;finishes=previous.finishes;dimensions=previous.dimensions;wallAssemblies=previous.wallAssemblies;grids=previous.grids;project.grids=grids;project.levels=previous.levels;project.sheets=previous.sheets;slabs=previous.slabs;project.slabs=slabs;columns=previous.columns;project.columns=columns;activeLevelId=project.levels.some(level=>level.id===activeLevelId)?activeLevelId:(project.levels[0]?.id??'');project.wallAssemblies=wallAssemblies;project.dimensions=dimensions;project.rooms=rooms;project.furniture=furniture;project.finishes=finishes;selectedId=null;status='Undo complete';
   }
   function newProject() {
-    saveUndo();project = createEmptyProject('Untitled interior'); activeLevelId=project.levels[0].id; walls = []; openings = []; rooms = []; furniture = []; finishes=[]; slabs=[]; project.slabs=[]; wallAssemblies=[]; project.wallAssemblies=[]; dimensions=[]; project.dimensions=[]; grids=[]; project.grids=[]; project.rooms = []; project.furniture = []; project.finishes=[]; firstPoint = null; selectedId = null; status = 'New project created';
+    saveUndo();project = createEmptyProject('Untitled interior'); activeLevelId=project.levels[0].id; walls = []; openings = []; rooms = []; furniture = []; finishes=[]; slabs=[]; project.slabs=[]; columns=[]; project.columns=[]; wallAssemblies=[]; project.wallAssemblies=[]; dimensions=[]; project.dimensions=[]; grids=[]; project.grids=[]; project.rooms = []; project.furniture = []; project.finishes=[]; firstPoint = null; selectedId = null; status = 'New project created';
   }
   function activeLevelProject():Project {
     const levelWalls=walls.filter(w=>w.levelId===activeLevelId),wallIds=new Set(levelWalls.map(w=>w.id));
-    return {...project,walls:levelWalls,openings:openings.filter(o=>wallIds.has(o.wallId)),rooms:rooms.filter(r=>r.levelId===activeLevelId),furniture:furniture.filter(item=>item.levelId===activeLevelId),slabs:slabs.filter(slab=>slab.levelId===activeLevelId),dimensions:dimensions.filter(d=>d.levelId===activeLevelId),grids,wallAssemblies,finishes};
+    return {...project,walls:levelWalls,openings:openings.filter(o=>wallIds.has(o.wallId)),rooms:rooms.filter(r=>r.levelId===activeLevelId),furniture:furniture.filter(item=>item.levelId===activeLevelId),slabs:slabs.filter(slab=>slab.levelId===activeLevelId),columns:columns.filter(column=>column.levelId===activeLevelId),dimensions:dimensions.filter(d=>d.levelId===activeLevelId),grids,wallAssemblies,finishes};
   }
   function exportSelectedWallElevation() {
     if(!selectedId||!walls.some(w=>w.id===selectedId))return;
@@ -344,7 +346,7 @@
       const base={...project,walls,openings,rooms,furniture,finishes,slabs,dimensions,grids,wallAssemblies};
       const result=applyModelTransaction(base,commands);
       if(!confirm('Validated '+result.commandCount+' command(s). Changed: '+result.changedElementIds.join(', ')+'. Apply this transaction?')){status='Validated model batch discarded';return;}
-      saveUndo();project=result.project;walls=result.project.walls;openings=result.project.openings;rooms=result.project.rooms;furniture=result.project.furniture;finishes=result.project.finishes;slabs=result.project.slabs??[];dimensions=result.project.dimensions??[];grids=result.project.grids??[];wallAssemblies=result.project.wallAssemblies??[];
+      saveUndo();project=result.project;walls=result.project.walls;openings=result.project.openings;rooms=result.project.rooms;furniture=result.project.furniture;finishes=result.project.finishes;slabs=result.project.slabs??[];columns=result.project.columns??[];dimensions=result.project.dimensions??[];grids=result.project.grids??[];wallAssemblies=result.project.wallAssemblies??[];
       status='Validated model transaction applied · '+result.commandCount+' commands · undo available';
     } catch(error){status='Model batch rejected · '+(error instanceof Error?error.message:'validation failed');}
   }
@@ -369,13 +371,13 @@
       const imported=parseProjectJson(await file.text()),data=imported.project;
       const issues=imported.issues,errors=issues.filter(issue=>issue.severity==='error');
       if(errors.length&&!confirm('Imported model has '+errors.length+' validation error(s). Load it for repair?\\n'+errors.slice(0,5).map(i=>i.message).join('\\n')))return;
-      saveUndo();project=data;walls=data.walls;openings=data.openings??[];rooms=data.rooms??[];furniture=data.furniture??[];finishes=data.finishes??[];slabs=data.slabs??[];dimensions=data.dimensions??[];grids=data.grids??[];wallAssemblies=data.wallAssemblies??[];activeLevelId=data.levels[0]?.id??'';selectedId=null;firstPoint=null;
+      saveUndo();project=data;walls=data.walls;openings=data.openings??[];rooms=data.rooms??[];furniture=data.furniture??[];finishes=data.finishes??[];slabs=data.slabs??[];columns=data.columns??[];dimensions=data.dimensions??[];grids=data.grids??[];wallAssemblies=data.wallAssemblies??[];activeLevelId=data.levels[0]?.id??'';selectedId=null;firstPoint=null;
       status='Project imported · '+issues.length+' validation issue(s) · '+file.name;
     }catch(error){status='Project import failed · '+(error instanceof Error?error.message:'file read/parse error');}
     finally{input.value='';}
   }
   function exportProject() {
-    const payload = { ...project, walls, openings, rooms, furniture, finishes, slabs, dimensions, grids, wallAssemblies, updatedAt: new Date().toISOString() };
+    const payload = { ...project, walls, openings, rooms, furniture, finishes, slabs, columns, dimensions, grids, wallAssemblies, updatedAt: new Date().toISOString() };
     const blob = new Blob([serializeProjectJson(payload)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = 'architect-ai-project.json'; a.click(); URL.revokeObjectURL(url);
