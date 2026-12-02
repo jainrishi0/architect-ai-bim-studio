@@ -55,6 +55,7 @@ export function validateProject(project: Project): ModelIssue[] {
     register(slab.id, 'Floor slab');
     if (slab.polygon.length < 3 || slab.polygon.some(point=>!Number.isFinite(point.x)||!Number.isFinite(point.y)) ||
         !Number.isFinite(slab.thickness)||slab.thickness<=0) issues.push({code:'INVALID_SLAB_GEOMETRY',severity:'error',elementId:slab.id,message:'Slab needs a finite polygon with at least three points and positive thickness.'});
+    if (slab.holes?.some(hole=>hole.length<3||hole.some(point=>!Number.isFinite(point.x)||!Number.isFinite(point.y)))) issues.push({code:'INVALID_SLAB_VOID',severity:'error',elementId:slab.id,message:'Slab voids must be finite polygons with at least three points.'});
     if (!levelIds.has(slab.levelId)) issues.push({code:'MISSING_LEVEL',severity:'error',elementId:slab.id,message:'Slab references a level that does not exist.'});
     if (slab.finishId&&!project.finishes.some(finish=>finish.id===slab.finishId)) issues.push({code:'UNKNOWN_SLAB_FINISH',severity:'warning',elementId:slab.id,message:'Slab finish is missing from the material library.'});
   });
