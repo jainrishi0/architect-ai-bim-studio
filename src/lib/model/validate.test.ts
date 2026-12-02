@@ -6,6 +6,10 @@ describe('validateProject', () => {
   it('accepts a newly created empty project', () => {
     expect(validateProject(createEmptyProject())).toEqual([]);
   });
+  it('validates typed columns and their storey association',()=>{
+    const project=createEmptyProject();project.columns=[{id:'C1',position:{x:0,y:0},shape:'rectangular',width:.3,depth:.3,height:3,rotation:0,levelId:project.levels[0].id}];expect(validateProject(project)).toEqual([]);
+    project.columns[0].width=0;expect(validateProject(project).map(i=>i.code)).toContain('INVALID_COLUMN_GEOMETRY');
+  });
   it('detects zero-length walls and missing levels', () => {
     const project = createEmptyProject();
     project.walls.push({ id: 'wall-a', start: { x: 0, y: 0 }, end: { x: 0, y: 0 }, thickness: 0.15, height: 3, levelId: 'missing' });
