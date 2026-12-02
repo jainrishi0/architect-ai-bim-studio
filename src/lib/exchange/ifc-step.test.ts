@@ -8,11 +8,13 @@ describe('IFC STEP semantic export', () => {
     const level=p.levels[0].id;
     p.walls.push({id:'wall-A',start:{x:0,y:0},end:{x:4,y:0},thickness:.2,height:3,levelId:level,properties:[{name:'FireRating',value:'2 hr'}]});
     p.openings.push({id:'door-A',wallId:'wall-A',kind:'door',offset:1,width:.9,height:2.1,sill:0});
+    p.columns=[{id:'column-A',position:{x:1,y:1},shape:'rectangular',width:.3,depth:.3,height:3,rotation:0,levelId:level}];
     const out=exportIfc4Step(p);
     expect(out).toContain('ISO-10303-21;');
     expect(out).toContain("FILE_SCHEMA(('IFC4'))");
     expect(out).toContain('IFCWALL(');
     expect(out).toContain('IFCDOOR(');
+    expect(out).toContain('IFCCOLUMN(');
     expect(out).toContain('IFCRELVOIDSELEMENT(');
     expect(out).toContain('Pset_WallCommon');
     expect(out).toContain('FireRating');
