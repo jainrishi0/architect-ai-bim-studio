@@ -2,9 +2,54 @@
   import { onMount } from 'svelte';
   import * as THREE from 'three';
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-  import type { Wall } from '$lib/model/types';
+  import type { Wall, Opening } from '$lib/model/types';
 
-  let { walls = [] }: { walls: Wall[] } = $props();
+  let { walls = [], openings = [] }: { walls: Wall[]; openings: Opening[] } = $props();
+  let host: HTMLDivElement;
+  let renderer: THREE.WebGLRenderer;
+  let scene: THREE.Scene;
+  let camera: THREE.PerspectiveCamera;
+  let controls: OrbitControls;
+  let wallGroup: THREE.Group;
+
+  function rebuildWalls() {
+    if (!wallGroup) return;
+    wallGroup.clear();
+    for (const wall of walls) {
+      const dx = wall.end.x - wall.start.x;
+      const dz = wall.end.y - wall.start.y;
+      const length = Math.hypot(dx, dz);
+      if (length < 0.001) continue;
+      const angle = Math.atan2(dz, dx);
+      const material = new THREE.MeshStandardMaterial({ color: 0xd8d4ca, roughness: 0.78 });
+      const cuts = openings.filter(o => o.wallId === wall.id)
+        .map(o => ({ start: Math.max(0, o.offset - o.width / 2), end: Math.min(length, o.offset + o.width / 2), sill: o.sill, top: Math.min(wall.height, o.sill + o.height) }))
+        .filter(o => o.end > o.start).sort((a,b)=>a.start-b.start);
+      const spans: Array<{a:number;b:number;bottom:number;top:number}> = [];
+      let cursor = 0;
+      for (const cut of cuts) {
+        if (cut.start > cursor) spans.push({a:cursor,b:cut.start,bottom:0,top:wall.height});
+        if (cut.sill > 0) spans.push({a:cut.start,b:cut.end,bottom:0,top:Math.min(cut.sill,wall.height)});
+        if (cut.top < wall.height) spans.push({a:cut.start,b:cut.end,bottom:cut.top,top:wall.height});
+        cursor = Math.max(cursor,cut.end);
+      }
+      if (cursor < length) spans.push({a:cursor,b:length,bottom:0,top:wall.height});
+      for (const span of spans) {
+        const segmentLength=span.b-span.a, segmentHeight=span.top-span.bottom;
+        if (segmentLength<=0.001 || segmentHeight<=0.001) continue;
+        const mesh=new THREE.Mesh(new THREE.BoxGeometry(segmentLength,segmentHeight,wall.thickness),material);
+        const along=(span.a+span.b)/2;
+        mesh.position.set(wall.start.x+dx*along/length,(span.bottom+span.top)/2,-(wall.start.y+dz*along/length));
+        mesh.rotation.y=angle;
+        mesh.castShadow=true; mesh.receiveShadow=true; wallGroup.add(mesh);
+      }
+    }pt lang="ts">
+  import { onMount } from 'svelte';
+  import * as THREE from 'three';
+  import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+  import type { Wall, Opening } from '$lib/model/types';
+
+  let { walls = [], openings = [] }: { walls: Wall[]; openings: Opening[] } = $props();
   let host: HTMLDivElement;
   let renderer: THREE.WebGLRenderer;
   let scene: THREE.Scene;
