@@ -22,6 +22,13 @@ export function validateProject(project: Project): ModelIssue[] {
     const summary = summarizeAssembly(assembly);
     summary.issues.forEach((message) => issues.push({ code: 'INVALID_WALL_ASSEMBLY', severity: 'error', elementId: assembly.id, message }));
   });
+  project.grids?.forEach((axis) => {
+    register(axis.id, 'Grid axis');
+    if (!axis.name.trim() || ![axis.start.x, axis.start.y, axis.end.x, axis.end.y].every(Number.isFinite) ||
+        Math.hypot(axis.end.x - axis.start.x, axis.end.y - axis.start.y) <= 1e-6) {
+      issues.push({ code: 'INVALID_GRID_AXIS', severity: 'error', elementId: axis.id, message: 'Grid axis needs a name and finite, distinct endpoints.' });
+    }
+  });
   project.walls.forEach((wall) => {
     register(wall.id, 'Wall');
     if (!levelIds.has(wall.levelId)) issues.push({ code: 'MISSING_LEVEL', severity: 'error', elementId: wall.id, message: 'Wall references a level that does not exist.' });
