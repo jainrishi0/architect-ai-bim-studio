@@ -50,6 +50,7 @@ export function applyModelTransaction(project:Project,commands:ModelCommand[]):M
         if(command.finishId&&!draft.finishes.some(f=>f.id===command.finishId))throw new ModelTransactionError('Requested finish does not exist.');
         if(command.surface==='floor')room.floorFinishId=command.finishId;else room.ceilingFinishId=command.finishId;changed.add(room.id);break;
       }
+      default: throw new ModelTransactionError('Unsupported model command type.');
     }
   }
   const issues=validateProject(draft),errors=issues.filter(issue=>issue.severity==='error');
