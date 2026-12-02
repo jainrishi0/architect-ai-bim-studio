@@ -34,6 +34,12 @@ export function generateSectionSvg(project:Project,line:SectionLine):string {
  for(const slab of project.slabs??[]){const rings=[slab.polygon,...(slab.holes??[])],ts=[0,1,...rings.flatMap(ringCuts)].sort((a,b)=>a-b),level=project.levels.find(l=>l.id===slab.levelId)?.elevation??0;for(let i=0;i<ts.length-1;i++){const a=ts[i],b=ts[i+1];if(b-a<1e-7)continue;const t=(a+b)/2,p={x:line.start.x+vx*t,y:line.start.y+vy*t};if(!inside(p,slab.polygon)||(slab.holes??[]).some(h=>inside(p,h)))continue;out.push(`<rect x="${X(a*len)}" y="${Y(level)}" width="${(b-a)*len}" height="${Math.max(.01,slab.thickness)}" fill="#c5bcae" stroke="#635d53" stroke-width=".02"/>`);}}
 
  for(const level of project.levels){out.push(`<line x1="${X(0)}" y1="${Y(level.elevation)}" x2="${X(len)}" y2="${Y(level.elevation)}" stroke="#777" stroke-width=".018" stroke-dasharray=".12 .08"/><text x="${X(0)}" y="${Y(level.elevation)-.08}" font-size=".14" fill="#555">${esc(level.name)} ${formatLength(level.elevation,project.units,2)}</text>`);}
+ for(const beam of project.beams??[]){
+  const bx=beam.end.x-beam.start.x,by=beam.end.y-beam.start.y,den=vx*by-vy*bx;if(Math.abs(den)<1e-8)continue;
+  const ax=beam.start.x-line.start.x,ay=beam.start.y-line.start.y,t=(ax*by-ay*bx)/den,u=(ax*vy-ay*vx)/den;if(t<0||t>1||u<0||u>1)continue;
+  const span=Math.hypot(bx,by),sinAngle=Math.abs(den)/(len*span||1),cutWidth=beam.width/Math.max(.05,sinAngle),level=project.levels.find(l=>l.id===beam.levelId)?.elevation??0,z=level+beam.elevationOffset;
+  out.push(`<rect x="${X(t*len-cutWidth/2)}" y="${Y(z+beam.depth/2)}" width="${cutWidth}" height="${beam.depth}" fill="#a9a7a1" stroke="#424249" stroke-width=".025"/><text x="${X(t*len)}" y="${Y(z+beam.depth/2)-.06}" text-anchor="middle" font-size=".12" fill="#444">${esc(beam.id)}</text>`);
+ }
  for(const cut of cuts){
   const x=X(cut.station),base=Y(cut.level+cut.height),w=cut.thickness;
   out.push(`<rect x="${x-w/2}" y="${base}" width="${w}" height="${cut.height}" fill="#d9d4ca" stroke="#292929" stroke-width=".025"/>`);
