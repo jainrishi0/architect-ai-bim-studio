@@ -22,12 +22,12 @@ describe('wall finish takeoff', () => {
   });
   it('rounds coverage-based product orders up to whole units', () => {
     const tile: MaterialFinish = { ...paint, id: 'tile', name: 'Wall tile', unit: 'piece', coveragePerUnit: 0.5, wastePercent: 5 };
-    const row = buildWallFinishTakeoff([wall], [], [tile])[0];
+    const row = buildWallFinishTakeoff([{...wall,finishId:'tile'}], [], [tile])[0];
     expect(row.orderQuantity).toBe(Math.ceil(24 * 1.05 / 0.5));
   });
   it('estimates material cost from rounded procurement quantity',()=>{
     const tile:MaterialFinish={...paint,id:'priced',unit:'piece',coveragePerUnit:1.5,unitCost:1250,wastePercent:0};
-    const row=buildWallFinishTakeoff([wall],[],[tile])[0];
+    const row=buildWallFinishTakeoff([{...wall,finishId:'priced'}],[],[tile])[0];
     expect(row.orderQuantity).toBe(16);expect(row.estimatedCost).toBe(20000);
   });
   it('leaves estimated cost unknown when no price is supplied',()=>{
