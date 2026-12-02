@@ -80,7 +80,6 @@ export function routeBuildingCirculation(project:Project,options:BuildingCircula
   const portals=deriveRoomPortals(project,options.minimumDoorWidth??options.clearWidth,options.doorInset??Math.max(.2,Math.min(.4,options.clearWidth/2)));
   const path=graphPath(portals.filter(p=>project.rooms.find(r=>r.id===p.roomAId)?.levelId===startRoom.levelId),startRoom.id,endRoom.id);
   if(!path)return{status:'blocked',points:[],roomIds:[],doorIds:[],length:0,clearWidth:options.clearWidth,visitedCells:0,reason:'No connected sequence of doors links the selected rooms.'};
-  const allObstacles=options.obstacles??project.furniture.map(item=>({id:item.id,polygon:furnitureFootprint({...item,parameters:item.parameters??{}})}));
   const points:Point2D[]=[],doorIds:string[]=[];let visitedCells=0;
   for(let index=0;index<path.rooms.length;index++){
     const room=project.rooms.find(item=>item.id===path.rooms[index])!;
@@ -89,7 +88,7 @@ export function routeBuildingCirculation(project:Project,options:BuildingCircula
     const end=outgoing?portalPoint(outgoing,room.id):options.end;
     const roomPortals=portals.filter(p=>p.roomAId===room.id||p.roomBId===room.id);
     const gates=roomPortals.map(p=>({start:p.gateStart,end:p.gateEnd}));
-    const obstacles=allObstacles.filter(item=>item.id!==room.id);
+    const obstacles=options.obstacles??project.furniture.filter(item=>item.levelId===room.levelId).map(item=>({id:item.id,polygon:furnitureFootprint({...item,parameters:item.parameters??{}})}));
     const result=routeCirculation({start,end,boundary:room.polygon,boundaryGates:gates,obstacles,
       clearWidth:options.clearWidth,cellSize:options.cellSize??.1,maxCells:options.maxCells});
     visitedCells+=result.visitedCells;
