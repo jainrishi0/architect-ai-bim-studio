@@ -26,6 +26,7 @@
   import { exportIfc4Step } from '$lib/exchange/ifc-step';
   import { applyModelTransaction, type ModelCommand } from '$lib/model/transactions';
   import { openingScheduleCsv } from '$lib/geometry/opening-schedule';
+  import { parseProjectJson, serializeProjectJson } from '$lib/model/project-io';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
 
@@ -365,9 +366,8 @@
   async function importProjectFile(event:Event){
     const input=event.currentTarget as HTMLInputElement,file=input.files?.[0];if(!file)return;
     try{
-      const raw=JSON.parse(await file.text()),data=migrateProjectData(raw);
-      if(!data)throw new Error('Unsupported project schema or invalid JSON structure.');
-      const issues=validateProject(data),errors=issues.filter(issue=>issue.severity==='error');
+      const imported=parseProjectJson(await file.text()),data=imported.project;
+      const issues=imported.issues,errors=issues.filter(issue=>issue.severity==='error');
       if(errors.length&&!confirm('Imported model has '+errors.length+' validation error(s). Load it for repair?\\n'+errors.slice(0,5).map(i=>i.message).join('\\n')))return;
       saveUndo();project=data;walls=data.walls;openings=data.openings??[];rooms=data.rooms??[];furniture=data.furniture??[];finishes=data.finishes??[];slabs=data.slabs??[];dimensions=data.dimensions??[];grids=data.grids??[];wallAssemblies=data.wallAssemblies??[];activeLevelId=data.levels[0]?.id??'';selectedId=null;firstPoint=null;
       status='Project imported · '+issues.length+' validation issue(s) · '+file.name;
@@ -376,7 +376,7 @@
   }
   function exportProject() {
     const payload = { ...project, walls, openings, rooms, furniture, finishes, slabs, dimensions, grids, wallAssemblies, updatedAt: new Date().toISOString() };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const blob = new Blob([serializeProjectJson(payload)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = 'architect-ai-project.json'; a.click(); URL.revokeObjectURL(url);
     status = 'Project JSON exported';
