@@ -12,6 +12,7 @@ describe('IFC STEP semantic export', () => {
     p.beams=[{id:'beam-A',start:{x:0,y:0},end:{x:4,y:0},width:.2,depth:.3,levelId:level,elevationOffset:2.8}];
     p.stairs=[{id:'stair-A',position:{x:0,y:0},width:1.2,run:3,rise:2.8,risers:16,rotation:0,levelId:level}];
     p.ramps=[{id:'ramp-A',position:{x:0,y:0},width:1.2,run:3,rise:.25,thickness:.15,rotation:0,levelId:level}];
+    p.railings=[{id:'railing-A',start:{x:0,y:0},end:{x:3,y:0},height:1.05,profileWidth:.05,postSpacing:1,baseOffset:0,levelId:level}];
     const out=exportIfc4Step(p);
     expect(out).toContain('ISO-10303-21;');
     expect(out).toContain("FILE_SCHEMA(('IFC4'))");
@@ -21,6 +22,7 @@ describe('IFC STEP semantic export', () => {
     expect(out).toContain('IFCBEAM(');
     expect(out).toContain('IFCSTAIRFLIGHT(');
     expect(out).toContain('IFCRAMP(');
+    expect(out).toContain('IFCRAILING(');
     expect(out).toContain('IFCRELVOIDSELEMENT(');
     expect(out).toContain('Pset_WallCommon');
     expect(out).toContain('FireRating');
