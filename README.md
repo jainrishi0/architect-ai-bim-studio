@@ -32,7 +32,7 @@ See [Product Brief](docs/PRODUCT_BRIEF.md), [Architecture](docs/ARCHITECTURE.md)
 
 The current working slice includes:
 
-- Persisted wall, hosted opening, room, furniture, structural column/beam/stair/ramp/railing, grid, dimension, wall-assembly, sheet, level, and slab data, including optional slab void rings
+- Persisted wall, hosted opening, room, furniture, structural column/beam/stair/ramp/railing/railing, grid, dimension, wall-assembly, sheet, level, and slab data, including optional slab void rings
 - Legacy project normalization, undo snapshots, and live model validation
 - Active-storey drafting and level-aware wall/furniture/slab/column/beam/straight-stair/ramp/railing placement in the 3D viewport
 - Grid-axis drawing, wall endpoint/centerline snapping, and wall-junction/near-miss checks
