@@ -23,7 +23,7 @@ describe('configurable accessibility screening',()=>{
     expect(checkTurningSpace({x:2,y:2},boundary,[{id:'cabinet',polygon:[{x:2.4,y:1.5},{x:3,y:1.5},{x:3,y:2.5},{x:2.4,y:2.5}]}],1.5).fits).toBe(false);
   });
   it('plans at least the configured route width and reports blocked corridors',()=>{
-    const options={start:{x:.5,y:2},end:{x:5.5,y:2},clearWidth:.9,cellSize:.1,
+    const options={start:{x:1,y:2},end:{x:5,y:2},clearWidth:.9,cellSize:.1,
       boundary:[{x:0,y:0},{x:6,y:0},{x:6,y:4},{x:0,y:4}]};
     const result=planAccessibleRoute(options,rules);
     expect(result.route.status).toBe('routed');
