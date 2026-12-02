@@ -29,6 +29,15 @@ describe('validateProject', () => {
     expect(issue?.severity).toBe('error');
     expect(issue?.elementId).toBe('assembly-bad');
   });
+  it('validates grid axis identity and geometry', () => {
+    const project = createEmptyProject();
+    project.grids = [
+      { id: 'grid-good', name: 'A', start: { x: 0, y: 0 }, end: { x: 5, y: 0 } },
+      { id: 'grid-bad', name: ' ', start: { x: 1, y: 1 }, end: { x: 1, y: 1 } }
+    ];
+    const invalid = validateProject(project).find(issue => issue.code === 'INVALID_GRID_AXIS');
+    expect(invalid?.elementId).toBe('grid-bad');
+  });
   it('detects duplicate identifiers across model categories', () => {
     const project = createEmptyProject();
     project.walls.push({ id: project.levels[0].id, start: { x: 0, y: 0 }, end: { x: 1, y: 0 }, thickness: 0.1, height: 2, levelId: project.levels[0].id });
