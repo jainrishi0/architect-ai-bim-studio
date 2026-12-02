@@ -281,8 +281,10 @@
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); undo(); }
   }
   $: wallLength = selectedId ? (walls.find(w => w.id === selectedId) ? distance(walls.find(w => w.id === selectedId)!.start, walls.find(w => w.id === selectedId)!.end) : 0) : 0;
-  $: wallSvg = walls.map(w => ({ ...w, a: worldToSvg(w.start), b: worldToSvg(w.end) }));
-  $: dimensionSvg = dimensions.map(d => ({ ...d, a: worldToSvg(d.start), b: worldToSvg(d.end), line: dimensionLinePoints(d), label: formatLength(measuredDimension(d), project.units, d.precision ?? 2) }));
+  $: visibleWalls = walls.filter(w=>w.levelId===activeLevelId);
+  $: visibleFurniture = furniture.filter(item=>item.levelId===activeLevelId);
+  $: wallSvg = visibleWalls.map(w => ({ ...w, a: worldToSvg(w.start), b: worldToSvg(w.end) }));
+  $: dimensionSvg = dimensions.filter(d=>d.levelId===activeLevelId).map(d => ({ ...d, a: worldToSvg(d.start), b: worldToSvg(d.end), line: dimensionLinePoints(d), label: formatLength(measuredDimension(d), project.units, d.precision ?? 2) }));
   $: gridSvg = grids.map(g => ({...g,a:worldToSvg(g.start),b:worldToSvg(g.end),label:worldToSvg(gridLabelPosition(g))}));
   $: ghostStart = firstPoint ? worldToSvg(firstPoint) : null;
   $: ghostEnd = cursor ? worldToSvg(cursor) : null;
@@ -328,11 +330,11 @@
 
     <main class="main">
       <div class="toolbar">
-        <div class="view-label"><span class="view-icon">⌗</span><b>FLOOR PLAN</b><span class="slash">/</span><small>GROUND FLOOR</small></div>
+        <div class="view-label"><span class="view-icon">⌗</span><b>FLOOR PLAN</b><span class="slash">/</span><small>{project.levels.find(level=>level.id===activeLevelId)?.name??'STOREY'}</small></div>
         <div class="mode-switch"><button class:chosen={viewMode === '2d'} onclick={() => viewMode = '2d'}>2D</button><button class:chosen={viewMode === '3d'} onclick={() => viewMode = '3d'}>3D</button></div><div class="toolbar-right"><span class="unit">METRES <b>⌄</b></span><button class="square" onclick={() => zoom = Math.min(zoom * 1.2, 240)}>＋</button><button class="square" onclick={() => zoom = Math.max(zoom / 1.2, 40)}>－</button><button class="square" onclick={() => zoom = 100}>⌖</button></div>
       </div>
       <section class="drawing">
-        {#if viewMode === '3d'}<ModelViewport {walls} {openings} {furniture} {finishes} />{/if}<div class="drawing-corner">MODEL SPACE <span>·</span> 2D</div>
+        {#if viewMode === '3d'}<ModelViewport {walls} {openings} {furniture} {finishes} levels={project.levels} />{/if}<div class="drawing-corner">MODEL SPACE <span>·</span> 2D</div>
         <svg bind:this={canvas} viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid meet" class="canvas" class:grid-on={grid} class:invisible={viewMode === '3d'} onpointermove={onMove} onclick={onCanvasClick} role="application" aria-label="Interactive floor plan editor">
           <defs>
             <pattern id="smallGrid" width={zoom * .25} height={zoom * .25} patternUnits="userSpaceOnUse" x={600 % (zoom*.25)} y={360 % (zoom*.25)}><path d="M 0 0 H 100 V 100" fill="none" stroke="#272931" stroke-width="0.7" /></pattern>
@@ -341,7 +343,7 @@
           {#if grid}<rect width="1200" height="720" fill="url(#smallGrid)" /><rect width="1200" height="720" fill="url(#majorGrid)" />{/if}
           <line x1="0" y1="360" x2="1200" y2="360" stroke="#6c4d3c" stroke-opacity=".55" stroke-width="1"/><line x1="600" y1="0" x2="600" y2="720" stroke="#4a6074" stroke-opacity=".5" stroke-width="1"/>
           <g transform="translate(600 360)"><text x="12" y="-10" fill="#a27d5c" font-size="10">X</text><text x="10" y="22" fill="#7593ac" font-size="10">Y</text></g>
-          {#each furniture as item (item.id)}
+          {#each visibleFurniture as item (item.id)}
             {@const fp=furnitureFootprint(item).map(p=>worldToSvg(p))}
             <polygon points={fp.map(p=>p.x+','+p.y).join(' ')} fill="#8caeaa" fill-opacity=".24" stroke="#8caeaa" stroke-width="2" pointer-events="none" />
             {@const center=worldToSvg(item.position)}
@@ -371,7 +373,7 @@
               <text x={(wall.a.x+wall.b.x)/2+8} y={(wall.a.y+wall.b.y)/2-12} fill="#e5c48b" font-size="13">{distance(wall.start, wall.end).toFixed(2)} m</text>
             {/if}
           {/each}
-          {#each openings as opening (opening.id)}
+          {#each openings.filter(o=>walls.find(w=>w.id===o.wallId)?.levelId===activeLevelId) as opening (opening.id)}
             {@const ow = walls.find(w => w.id === opening.wallId)}
             {#if ow}
               {@const len = distance(ow.start, ow.end)}
