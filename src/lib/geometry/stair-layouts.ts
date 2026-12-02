@@ -61,7 +61,8 @@ function rectangleAt(point:Point2D,tangent:Point2D,width:number,depth:number):Po
 export function buildMultiFlightStair(flights:StairFlightSpec[],landings:StairLandingSpec[]=[]):MultiFlightStairGeometry{
   if(!flights.length)throw new Error('A stair needs at least one flight.');
   const landingByFlight=new Map(landings.map(landing=>[landing.afterFlightId,landing]));
-  if(landings.some(landing=>!Number.isFinite(landing.depth)||landing.depth<=0||!flights.some(f=>f.id===landing.afterFlightId)))
+  if(new Set(flights.map(flight=>flight.id)).size!==flights.length||flights.some(flight=>!flight.id.trim()))throw new Error('Stair flight IDs must be non-empty and unique.');
+  if(landings.some(landing=>!Number.isFinite(landing.depth)||landing.depth<=0||(landing.width!==undefined&&(!Number.isFinite(landing.width)||landing.width<=0))||!flights.some(f=>f.id===landing.afterFlightId)))
     throw new Error('Each landing must reference a flight and have a positive finite depth.');
   let elevation=0,totalRun=0;const output:StairFlightGeometry[]=[],landingOutput:StairLandingGeometry[]=[];
   for(const flight of flights){
