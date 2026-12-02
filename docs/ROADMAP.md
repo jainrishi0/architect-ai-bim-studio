@@ -21,8 +21,8 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 
 - [x] Extend domain types for storey height, grids, and storey-aware annotations/dimensions
 - [x] Add persisted plan grid-axis placement, snapping, bubbles/labels, and validation (grid schedule export pending)
-- [ ] Implement wall joins, mitres, trim/extend, and junction cleanup
-- [ ] Implement polygonal slabs with voids and edge conditions
+- [x] Add wall endpoint/centerline snapping and L/T/X junction plus near-miss detection (automatic mitres, trim/extend, and geometry cleanup pending)
+- [x] Add room-derived floor slab objects, polygon area/volume, plan display, level-aware 3D extrusion and CSV quantity schedule (voids, edge conditions, and editable slab boundaries pending)
 - [ ] Implement roofs with slope, eaves/ridge and controlled intersections
 - [ ] Implement stairs, ramps, railings, beams, and columns as typed objects
 - [ ] Add level-aware 3D placement and vertical constraints
@@ -53,9 +53,9 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Implement basic persistent aligned dimension placement, witness lines, ticks, and measured labels (style presets, unit-aware formatting, arrowheads, and annotation editing pending)
 - [ ] Implement plan/section/elevation view definitions and cut geometry
 - [x] Add initial model-derived vector floor-plan SVG export (sheet layout, drawing scale and section/elevation generation pending)
-- [ ] Implement sheet composition, paper sizes, scale, title block and view placement
+- [x] Add initial A3 plan sheet composition, title block, SVG export and fit-to-sheet scale calculation (multi-view layout, editable title blocks, revisions and print QA pending)
 - [ ] Add detail references, tags, legends, material hatches and line-weight profiles
-- [ ] Add PDF, SVG and DXF exporters with automated output checks
+- [x] Add vector plan and wall-elevation SVG exports with tests (PDF/DXF and full export QA pending)
 - [ ] Add drawing revision and issue metadata
 
 **Exit criteria:** a model change regenerates view geometry and quantities; drawing scales and annotations are deterministic; export output can be opened and inspected in independent tools.
@@ -77,6 +77,11 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 **Exit criteria:** IFC files pass an independent schema/validator and preserve key geometry, spatial containment, properties, materials, and host relationships through round-trip. AI changes are inspectable and reversible.
 
 ## Newly implemented workflow slices
+
+- [x] Add typed floor slabs with room-boundary creation, validation, 3D extrusion, and area/volume schedule
+- [x] Add model-derived wall elevations, A3 plan sheet composition, and drawing-sheet export
+- [x] Add wall junction classification and model-aware endpoint/centerline snapping
+
 
 - [x] Active storey selection and creation; new walls, openings, furniture, rooms and dimensions are associated with the selected level
 - [x] 3D wall/furniture placement respects storey elevations
