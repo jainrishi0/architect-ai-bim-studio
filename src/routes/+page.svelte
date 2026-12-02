@@ -11,6 +11,7 @@
   import { checkFurnitureOverlaps } from '$lib/geometry/coordination';
   import { migrateProjectData } from '$lib/model/migrations';
   import { gridLabelPosition } from '$lib/geometry/grids';
+  import { formatLength } from '$lib/geometry/length-format';
   import { buildAssemblyTakeoff } from '$lib/geometry/assembly-takeoff';
   import { generatePlanSvg } from '$lib/documentation/plan-svg';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
@@ -273,7 +274,7 @@
   }
   $: wallLength = selectedId ? (walls.find(w => w.id === selectedId) ? distance(walls.find(w => w.id === selectedId)!.start, walls.find(w => w.id === selectedId)!.end) : 0) : 0;
   $: wallSvg = walls.map(w => ({ ...w, a: worldToSvg(w.start), b: worldToSvg(w.end) }));
-  $: dimensionSvg = dimensions.map(d => ({ ...d, a: worldToSvg(d.start), b: worldToSvg(d.end), line: dimensionLinePoints(d), label: measuredDimension(d).toFixed(d.precision ?? 2) }));
+  $: dimensionSvg = dimensions.map(d => ({ ...d, a: worldToSvg(d.start), b: worldToSvg(d.end), line: dimensionLinePoints(d), label: formatLength(measuredDimension(d), project.units, d.precision ?? 2) }));
   $: gridSvg = grids.map(g => ({...g,a:worldToSvg(g.start),b:worldToSvg(g.end),label:worldToSvg(gridLabelPosition(g))}));
   $: ghostStart = firstPoint ? worldToSvg(firstPoint) : null;
   $: ghostEnd = cursor ? worldToSvg(cursor) : null;
