@@ -215,7 +215,7 @@
         <div class="mode-switch"><button class:chosen={viewMode === '2d'} onclick={() => viewMode = '2d'}>2D</button><button class:chosen={viewMode === '3d'} onclick={() => viewMode = '3d'}>3D</button></div><div class="toolbar-right"><span class="unit">METRES <b>⌄</b></span><button class="square" onclick={() => zoom = Math.min(zoom * 1.2, 240)}>＋</button><button class="square" onclick={() => zoom = Math.max(zoom / 1.2, 40)}>－</button><button class="square" onclick={() => zoom = 100}>⌖</button></div>
       </div>
       <section class="drawing">
-        {#if viewMode === '3d'}<ModelViewport {walls} {openings} {furniture} />{/if}<div class="drawing-corner">MODEL SPACE <span>·</span> 2D</div>
+        {#if viewMode === '3d'}<ModelViewport {walls} {openings} {furniture} {finishes} />{/if}<div class="drawing-corner">MODEL SPACE <span>·</span> 2D</div>
         <svg bind:this={canvas} viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid meet" class="canvas" class:grid-on={grid} class:invisible={viewMode === '3d'} onpointermove={onMove} onclick={onCanvasClick} role="application" aria-label="Interactive floor plan editor">
           <defs>
             <pattern id="smallGrid" width={zoom * .25} height={zoom * .25} patternUnits="userSpaceOnUse" x={600 % (zoom*.25)} y={360 % (zoom*.25)}><path d="M 0 0 H 100 V 100" fill="none" stroke="#272931" stroke-width="0.7" /></pattern>
@@ -237,7 +237,7 @@
             <text x={centroid.x} y={centroid.y+16} fill="#b7a17e" font-size="10" text-anchor="middle" pointer-events="none">{room.area.toFixed(2)} m²</text>
           {/each}
           {#each wallSvg as wall (wall.id)}
-            <line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke={selectedId === wall.id ? '#e4bd7d' : '#d9d6ce'} stroke-width={Math.max(wall.thickness * zoom, 7)} stroke-linecap="square" />
+            <line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke={selectedId === wall.id ? '#e4bd7d' : (finishes.find(f=>f.id===wall.finishId)?.colorHex ?? '#d9d6ce')} stroke-width={Math.max(wall.thickness * zoom, 7)} stroke-linecap="square" />
             <line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke={selectedId === wall.id ? '#f6dba8' : '#85858a'} stroke-width="1.2" />
             {#if selectedId === wall.id}
               <circle cx={wall.a.x} cy={wall.a.y} r="5" fill="#c9a66b"/><circle cx={wall.b.x} cy={wall.b.y} r="5" fill="#c9a66b"/>
