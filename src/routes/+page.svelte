@@ -43,6 +43,7 @@
   import { generateCeilingLightLayout, ceilingLayoutToMepDevices } from '$lib/geometry/lighting';
   import { evaluateProjectAccessibility, checkTurningSpace, planAccessibleRoute, type AccessibilityRuleSet } from '$lib/geometry/accessibility';
   import { routeCirculation, type CirculationRouteResult } from '$lib/geometry/circulation';
+  import { routeBuildingCirculation } from '$lib/geometry/building-circulation';
   import { appendAuditEntry, auditHistoryCsv, parseAuditHistory, type AuditSource } from '$lib/model/audit-log';
   import { parseProjectJson, serializeProjectJson } from '$lib/model/project-io';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
@@ -91,6 +92,7 @@
   let circulationEndY = 0.5;
   let circulationRoute: CirculationRouteResult | null = null;
   let circulationRouteRoomId: string | null = null;
+  let circulationDestinationRoomId = '';
   let aiProvider: 'openai' | 'anthropic' = 'openai';
   let aiBusy = false;
   let auditLog = [] as ReturnType<typeof parseAuditHistory>;
@@ -361,6 +363,18 @@
       circulationRoute=result.route;circulationRouteRoomId=room.id;
       status=result.route.status==='routed'?'Circulation route generated · '+result.route.length.toFixed(2)+' m · clear width '+result.route.clearWidth.toFixed(2)+' m':'No route fits the configured clear width';
     } catch(error) { circulationRoute=null;circulationRouteRoomId=room.id;status='Circulation route unavailable · '+(error instanceof Error?error.message:'invalid route inputs'); }
+  }
+  function runBuildingCirculation(startRoom:Room) {
+    const destination=rooms.find(room=>room.id===circulationDestinationRoomId);
+    if(!destination){status='Choose a destination room for building-wide routing';return;}
+    try{
+      const result=routeBuildingCirculation({...project,walls,openings,rooms,furniture},{startRoomId:startRoom.id,endRoomId:destination.id,
+        start:{x:circulationStartX,y:circulationStartY},end:{x:circulationEndX,y:circulationEndY},
+        clearWidth:accessibilityRules.minimumRouteClearWidth,minimumDoorWidth:accessibilityRules.minimumDoorClearWidth,cellSize:.1});
+      circulationRoute={status:result.status,points:result.points,length:result.length,clearWidth:result.clearWidth,visitedCells:result.visitedCells};
+      circulationRouteRoomId=startRoom.id;
+      status=result.status==='routed'?'Building route found · '+result.roomIds.length+' rooms · '+result.doorIds.length+' door portals · '+result.length.toFixed(2)+' m':(result.reason??'No continuous accessible route found');
+    }catch(error){circulationRoute=null;circulationRouteRoomId=startRoom.id;status='Building route unavailable · '+(error instanceof Error?error.message:'invalid route inputs');}
   }
   function exportSelectedRoomCirculation(room: Room) {
     if(!circulationRoute||circulationRouteRoomId!==room.id)return;
@@ -764,7 +778,7 @@
         {:else if selectedId && rooms.find(room => room.id === selectedId)}
           {@const selectedRoom = rooms.find(room => room.id === selectedId)!}
           <div class="properties-grid"><div><small>Room</small><b>{selectedRoom.name}</b></div><div><small>Area</small><b>{selectedRoom.area.toFixed(2)} m²</b></div><div><small>Perimeter</small><b>{selectedRoom.perimeter.toFixed(2)} m</b></div><div><small>Room ID</small><b class="id">{selectedRoom.id.slice(0,8).toUpperCase()}</b></div></div>
-          <div class="room-rcp circulation-controls"><label>Route start X · m<input type="number" step=".05" bind:value={circulationStartX}/></label><label>Route start Y · m<input type="number" step=".05" bind:value={circulationStartY}/></label><label>Route end X · m<input type="number" step=".05" bind:value={circulationEndX}/></label><label>Route end Y · m<input type="number" step=".05" bind:value={circulationEndY}/></label><button class="schedule-export" onclick={()=>runSelectedRoomCirculation(selectedRoom)}>Find clear-width route ↗</button>{#if circulationRoute&&circulationRouteRoomId===selectedRoom.id}<small>Route: {circulationRoute.status} · {circulationRoute.length.toFixed(2)} m · {circulationRoute.points.length} waypoints · {circulationRoute.visitedCells} cells</small><button class="schedule-export" onclick={()=>exportSelectedRoomCirculation(selectedRoom)} disabled={circulationRoute.status!=='routed'}>Export route CSV ↗</button>{/if}</div>
+          <div class="room-rcp circulation-controls"><label>Route start X · m<input type="number" step=".05" bind:value={circulationStartX}/></label><label>Route start Y · m<input type="number" step=".05" bind:value={circulationStartY}/></label><label>Route end X · m<input type="number" step=".05" bind:value={circulationEndX}/></label><label>Route end Y · m<input type="number" step=".05" bind:value={circulationEndY}/></label><button class="schedule-export" onclick={()=>runSelectedRoomCirculation(selectedRoom)}>Find clear-width route ↗</button><label>Destination room<select bind:value={circulationDestinationRoomId}><option value="">Select destination</option>{#each rooms.filter(room=>room.levelId===selectedRoom.levelId&&room.id!==selectedRoom.id) as room}<option value={room.id}>{room.name}</option>{/each}</select></label><button class="schedule-export" onclick={()=>runBuildingCirculation(selectedRoom)}>Route across connected rooms ↗</button>{#if circulationRoute&&circulationRouteRoomId===selectedRoom.id}<small>Route: {circulationRoute.status} · {circulationRoute.length.toFixed(2)} m · {circulationRoute.points.length} waypoints · {circulationRoute.visitedCells} cells</small><button class="schedule-export" onclick={()=>exportSelectedRoomCirculation(selectedRoom)} disabled={circulationRoute.status!=='routed'}>Export route CSV ↗</button>{/if}</div>
           <div class="room-rcp"><label>Target illuminance · lux<input type="number" min="50" max="2000" step="25" bind:value={rcpTargetLux}/></label><label>Fixture output · lumens<input type="number" min="100" step="100" bind:value={rcpFixtureLumens}/></label><button class="schedule-export" onclick={()=>exportRoomCeilingLayout(selectedRoom)}>Generate reflected-ceiling layout CSV ↗</button><button class="schedule-export" onclick={()=>applyRoomCeilingLayout(selectedRoom)}>＋ Apply layout to BIM model</button><button class="schedule-export" onclick={()=>checkSelectedRoomTurningSpace(selectedRoom)}>Check turning circle at room centre</button>{#if turningSpaceResult}<small>{turningSpaceResult}</small>{/if}<small>Preliminary lumen-method layout only. Confirm photometry, spacing, emergency lighting and reflected-ceiling coordination.</small></div>
           <button class="schedule-export" onclick={()=>createSlabFromRoom(selectedRoom.id)}>＋ Create floor slab from room</button><div class="room-finish-assignment"><label>Floor finish<select value={selectedRoom.floorFinishId??''} onchange={(event)=>assignRoomFinish(selectedRoom.id,'floor',event.currentTarget.value)}><option value="">Unassigned</option>{#each finishes.filter(f=>f.category==='floor') as finish}<option value={finish.id}>{finish.name}</option>{/each}</select></label><label>Ceiling finish<select value={selectedRoom.ceilingFinishId??''} onchange={(event)=>assignRoomFinish(selectedRoom.id,'ceiling',event.currentTarget.value)}><option value="">Unassigned</option>{#each finishes.filter(f=>f.category==='ceiling') as finish}<option value={finish.id}>{finish.name}</option>{/each}</select></label></div>
         {:else if selectedId && walls.find(w => w.id === selectedId)}
