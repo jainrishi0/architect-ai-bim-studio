@@ -59,6 +59,13 @@ export function validateProject(project: Project): ModelIssue[] {
     if (!levelIds.has(slab.levelId)) issues.push({code:'MISSING_LEVEL',severity:'error',elementId:slab.id,message:'Slab references a level that does not exist.'});
     if (slab.finishId&&!project.finishes.some(finish=>finish.id===slab.finishId)) issues.push({code:'UNKNOWN_SLAB_FINISH',severity:'warning',elementId:slab.id,message:'Slab finish is missing from the material library.'});
   });
+  project.columns?.forEach((column) => {
+    register(column.id, 'Column');
+    if(!levelIds.has(column.levelId))issues.push({code:'MISSING_LEVEL',severity:'error',elementId:column.id,message:'Column references a level that does not exist.'});
+    if(![column.position.x,column.position.y,column.width,column.depth,column.height,column.rotation].every(Number.isFinite)||column.width<=0||column.depth<=0||column.height<=0)issues.push({code:'INVALID_COLUMN_GEOMETRY',severity:'error',elementId:column.id,message:'Column placement and dimensions must be finite; dimensions must be positive.'});
+    if(column.shape!=='rectangular'&&column.shape!=='circular')issues.push({code:'INVALID_COLUMN_SHAPE',severity:'error',elementId:column.id,message:'Column shape must be rectangular or circular.'});
+    if(column.finishId&&!project.finishes.some(f=>f.id===column.finishId))issues.push({code:'UNKNOWN_COLUMN_FINISH',severity:'warning',elementId:column.id,message:'Column finish is missing from the material library.'});
+  });
   project.rooms.forEach((room) => {
     register(room.id, 'Room');
     if (room.polygon.length < 3 || !Number.isFinite(room.area) || room.area <= 0) issues.push({ code: 'INVALID_ROOM_GEOMETRY', severity: 'warning', elementId: room.id, message: 'Room needs a valid polygon and positive area.' });
