@@ -1,6 +1,6 @@
 import type { Project, BIMProperty } from '../model/types';
 
-export type IfcEntityType = 'IfcBuildingStorey' | 'IfcWall' | 'IfcDoor' | 'IfcWindow' | 'IfcSpace' | 'IfcFurnishingElement' | 'IfcColumn';
+export type IfcEntityType = 'IfcBuildingStorey' | 'IfcWall' | 'IfcDoor' | 'IfcWindow' | 'IfcSpace' | 'IfcFurnishingElement' | 'IfcColumn' | 'IfcBeam';
 export interface IfcPropertySetDraft { name: string; properties: BIMProperty[]; }
 export interface IfcEntityDraft {
   globalId: string; entityType: IfcEntityType; name: string; sourceId: string;
@@ -22,6 +22,7 @@ export function buildIfcExchangeDraft(project: Project): IfcExchangeDraft {
   project.rooms.forEach(r=>add({globalId:r.id,entityType:'IfcSpace',name:r.name,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_SpaceCommon',properties:[{name:'GrossFloorArea',value:r.area,unit:'project area'},...(r.properties??[])]}]}));
   project.furniture.forEach(f=>add({globalId:f.id,entityType:'IfcFurnishingElement',name:f.kind,sourceId:f.id,storeyId:f.levelId,propertySets:[{name:'Pset_Furniture',properties:[{name:'OverallWidth',value:f.width},{name:'OverallDepth',value:f.depth},{name:'OverallHeight',value:f.height}]}]}));
   project.columns?.forEach(c=>add({globalId:c.id,entityType:'IfcColumn',name:c.id,sourceId:c.id,storeyId:c.levelId,propertySets:[{name:'Pset_ColumnCommon',properties:[{name:'Shape',value:c.shape},{name:'Width',value:c.width},{name:'Depth',value:c.depth},{name:'Height',value:c.height}]}]}));
+  project.beams?.forEach(b=>add({globalId:b.id,entityType:'IfcBeam',name:b.id,sourceId:b.id,storeyId:b.levelId,propertySets:[{name:'Pset_BeamCommon',properties:[{name:'Span',value:Math.hypot(b.end.x-b.start.x,b.end.y-b.start.y)},{name:'Width',value:b.width},{name:'Depth',value:b.depth},{name:'ElevationOffset',value:b.elevationOffset}]}]}));
   return {format:'IFC4-DRAFT-MAPPING',projectId:project.id,projectName:project.name,storeys,elements,relationships,warnings};
 }
 
