@@ -6,6 +6,7 @@ export interface FinishTakeoffRow {
   netArea: number;
   orderQuantity: number;
   unit: MaterialFinish['unit'];
+  estimatedCost: number | null;
 }
 
 /** Net painted/clad area on both wall faces; door/window voids are deducted once per face. */
@@ -34,6 +35,6 @@ export function buildWallFinishTakeoff(walls: Wall[], openings: Opening[], finis
   return [...grouped.values()].map(({ finish, count, area }) => {
     const withWaste = area * (1 + Math.max(0, finish.wastePercent ?? 0) / 100);
     const orderQuantity = finish.unit === 'm²' ? withWaste : finish.coveragePerUnit && finish.coveragePerUnit > 0 ? Math.ceil(withWaste / finish.coveragePerUnit) : withWaste;
-    return { finish, elementCount: count, netArea: area, orderQuantity, unit: finish.unit };
+    return { finish, elementCount: count, netArea: area, orderQuantity, unit: finish.unit, estimatedCost: finish.unitCost == null ? null : orderQuantity * finish.unitCost };
   }).sort((a, b) => a.finish.name.localeCompare(b.finish.name));
 }
