@@ -99,6 +99,20 @@ export interface FloorSlab {
   assemblyId?: string;
   properties?: BIMProperty[];
 }
+export type MEPSystemType = 'hvac' | 'plumbing' | 'electrical' | 'fire-protection' | 'lighting' | 'data';
+export type MEPDeviceKind = 'ahu' | 'vav' | 'diffuser' | 'return-grille' | 'plumbing-fixture' | 'sprinkler' | 'light' | 'electrical-panel' | 'socket' | 'sensor' | 'fan' | 'pump';
+export type MEPRunKind = 'duct' | 'pipe' | 'conduit' | 'cable-tray';
+export interface MEPDevice {
+  id:string; name:string; kind:MEPDeviceKind; system:MEPSystemType;
+  position:Point2D; width:number; depth:number; height:number; elevation:number; rotation:number;
+  levelId:string; flowRate?:number; electricalLoad?:number; properties?:BIMProperty[];
+}
+export interface MEPRun {
+  id:string; name:string; kind:MEPRunKind; system:MEPSystemType;
+  start:Point2D; end:Point2D; width:number; height:number; diameter?:number;
+  elevation:number; insulationThickness?:number; levelId:string; properties?:BIMProperty[];
+}
+
 export interface Room {
   id: string;
   name: string;
@@ -129,6 +143,8 @@ export interface Project {
   ramps?: Ramp[];
   railings?: Railing[];
   roofs?: Roof[];
+  mepDevices?: MEPDevice[];
+  mepRuns?: MEPRun[];
   furniture: Furniture[];
   finishes: MaterialFinish[];
   /** Optional additions preserve compatibility with projects created before BIM data was introduced. */
