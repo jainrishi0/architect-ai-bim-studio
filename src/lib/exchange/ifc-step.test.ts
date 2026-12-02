@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { writeFileSync } from 'node:fs';
 import { createEmptyProject } from '../model/types';
 import { exportIfc4Step } from './ifc-step';
 
@@ -58,6 +59,7 @@ describe('IFC STEP semantic export', () => {
     p.roofs=[{id:'roof-A',name:'Gable',polygon:[{x:0,y:0},{x:6,y:0},{x:6,y:4},{x:0,y:4}],
       thickness:.15,pitchDegrees:25,slopeDirection:0,levelId:level,elevationOffset:3,form:'gable',ridgeAxis:'x',overhang:.25}];
     const out=exportIfc4Step(p);
+    writeFileSync('ifc-validation-fixture.ifc',out,'utf8');
     expect(out).toContain('IFCSLAB(');
     expect(out).toContain('IFCARBITRARYCLOSEDPROFILEDEF(');
     expect(out).toContain('IFCARBITRARYPROFILEDEFWITHVOIDS(');
