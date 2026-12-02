@@ -1,6 +1,6 @@
 import type { Project, BIMProperty } from '../model/types';
 
-export type IfcEntityType = 'IfcBuildingStorey' | 'IfcWall' | 'IfcDoor' | 'IfcWindow' | 'IfcSpace' | 'IfcFurnishingElement' | 'IfcColumn' | 'IfcBeam' | 'IfcStairFlight' | 'IfcRamp';
+export type IfcEntityType = 'IfcBuildingStorey' | 'IfcWall' | 'IfcDoor' | 'IfcWindow' | 'IfcSpace' | 'IfcFurnishingElement' | 'IfcColumn' | 'IfcBeam' | 'IfcStairFlight' | 'IfcRamp' | 'IfcRailing';
 export interface IfcPropertySetDraft { name: string; properties: BIMProperty[]; }
 export interface IfcEntityDraft {
   globalId: string; entityType: IfcEntityType; name: string; sourceId: string;
@@ -25,6 +25,7 @@ export function buildIfcExchangeDraft(project: Project): IfcExchangeDraft {
   project.beams?.forEach(b=>add({globalId:b.id,entityType:'IfcBeam',name:b.id,sourceId:b.id,storeyId:b.levelId,propertySets:[{name:'Pset_BeamCommon',properties:[{name:'Span',value:Math.hypot(b.end.x-b.start.x,b.end.y-b.start.y)},{name:'Width',value:b.width},{name:'Depth',value:b.depth},{name:'ElevationOffset',value:b.elevationOffset}]}]}));
   project.stairs?.forEach(st=>add({globalId:st.id,entityType:'IfcStairFlight',name:st.id,sourceId:st.id,storeyId:st.levelId,propertySets:[{name:'Pset_StairFlightCommon',properties:[{name:'OverallWidth',value:st.width},{name:'RunLength',value:st.run},{name:'TotalRise',value:st.rise},{name:'NumberOfRisers',value:st.risers},{name:'Rotation',value:st.rotation}]}]}));
   project.ramps?.forEach(r=>add({globalId:r.id,entityType:'IfcRamp',name:r.id,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_RampCommon',properties:[{name:'OverallWidth',value:r.width},{name:'RunLength',value:r.run},{name:'TotalRise',value:r.rise},{name:'SlopeRatio',value:rampRatio(r.run,r.rise)},{name:'SlabThickness',value:r.thickness}]}]}));
+  project.railings?.forEach(r=>add({globalId:r.id,entityType:'IfcRailing',name:r.id,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_RailingCommon',properties:[{name:'OverallHeight',value:r.height},{name:'ProfileWidth',value:r.profileWidth},{name:'PostSpacing',value:r.postSpacing},{name:'Length',value:Math.hypot(r.end.x-r.start.x,r.end.y-r.start.y)}]}]}));
   return {format:'IFC4-DRAFT-MAPPING',projectId:project.id,projectName:project.name,storeys,elements,relationships,warnings};
 }
 
