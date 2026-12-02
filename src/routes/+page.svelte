@@ -1,17 +1,20 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { createEmptyProject, type Point2D, type Wall, type Opening, type Room } from '$lib/model/types';
+  import { createEmptyProject, type Point2D, type Wall, type Opening, type Room, type Furniture, type FurnitureKind } from '$lib/model/types';
   import { detectRooms } from '$lib/geometry/rooms';
+  import { createFurniture, furnitureFootprint, FURNITURE_CATALOG } from '$lib/geometry/furniture';
   import { distance, snapPoint } from '$lib/geometry/measure';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
 
-  type Tool = 'select' | 'wall' | 'opening' | 'room';
+  type Tool = 'select' | 'wall' | 'opening' | 'room' | 'furniture';
   let project = createEmptyProject('Untitled interior');
   let tool: Tool = 'wall';
   let walls: Wall[] = [];
   let openings: Opening[] = [];
   let rooms: Room[] = [];
+  let furniture: Furniture[] = [];
+  let furnitureKind: FurnitureKind = 'sofa';
   let openingKind: 'door' | 'window' = 'door';
   let selectedId: string | null = null;
   let firstPoint: Point2D | null = null;
@@ -28,7 +31,7 @@
       if (saved) {
         const data = JSON.parse(saved);
         if (data?.schemaVersion === 1 && Array.isArray(data.walls) && Array.isArray(data.levels)) {
-          project = data; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; project.rooms = rooms; status = 'Project restored from local autosave';
+          project = data; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; furniture = Array.isArray(data.furniture) ? data.furniture : []; project.rooms = rooms; project.furniture = furniture; status = 'Project restored from local autosave';
         }
       }
     } catch { status = 'Autosave could not be read; starting a fresh project'; }
@@ -36,7 +39,7 @@
   });
 
   $: if (hydrated) {
-    try { localStorage.setItem('architect-ai-bim-project-v1', JSON.stringify({ ...project, walls, openings, rooms, updatedAt: new Date().toISOString() })); }
+    try { localStorage.setItem('architect-ai-bim-project-v1', JSON.stringify({ ...project, walls, openings, rooms, furniture, updatedAt: new Date().toISOString() })); }
     catch { /* Storage may be disabled or full; manual export remains available. */ }
   }
   let status = 'Click once to start a wall, then click to finish';
@@ -62,7 +65,11 @@
   function onMove(event: PointerEvent) { cursor = svgToWorld(eventPoint(event)); }
   function onCanvasClick(event: PointerEvent) {
     const point = svgToWorld(eventPoint(event));
-    if (tool === 'opening') {
+    if (tool === 'furniture') {
+      const item=createFurniture(furnitureKind,point,project.levels[0].id);
+      furniture=[...furniture,item]; project.furniture=furniture;
+      status=FURNITURE_CATALOG[furnitureKind].name+' placed · '+item.width.toFixed(2)+' × '+item.depth.toFixed(2)+' m';
+    } else if (tool === 'opening') {
       const nearest = [...walls].map(w => { const dx=w.end.x-w.start.x, dy=w.end.y-w.start.y, len=Math.hypot(dx,dy); const t=Math.max(0,Math.min(1,((point.x-w.start.x)*dx+(point.y-w.start.y)*dy)/(len*len||1))); const d=Math.hypot(point.x-(w.start.x+t*dx),point.y-(w.start.y+t*dy)); return {w,t,d,len}; }).filter(x=>x.d<0.5).sort((a,b)=>a.d-b.d)[0];
       if (!nearest) { status='Click within 0.5 m of a wall to place an opening'; return; }
       const width=openingKind==='door'?0.9:1.2, height=openingKind==='door'?2.1:1.2, sill=openingKind==='door'?0:0.9;
@@ -102,10 +109,10 @@
     walls = undoStack[undoStack.length - 1]; undoStack = undoStack.slice(0, -1); selectedId = null; status = 'Undo complete';
   }
   function newProject() {
-    project = createEmptyProject('Untitled interior'); saveUndo(); walls = []; openings = []; rooms = []; project.rooms = []; firstPoint = null; selectedId = null; status = 'New project created';
+    project = createEmptyProject('Untitled interior'); saveUndo(); walls = []; openings = []; rooms = []; furniture = []; project.rooms = []; project.furniture = []; firstPoint = null; selectedId = null; status = 'New project created';
   }
   function exportProject() {
-    const payload = { ...project, walls, openings, rooms, updatedAt: new Date().toISOString() };
+    const payload = { ...project, walls, openings, rooms, furniture, updatedAt: new Date().toISOString() };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = 'architect-ai-project.json'; a.click(); URL.revokeObjectURL(url);
@@ -115,6 +122,7 @@
     if (event.key.toLowerCase() === 'w') { tool = 'wall'; firstPoint = null; status = 'Wall tool active'; }
     if (event.key.toLowerCase() === 'o') { tool='opening'; firstPoint=null; status='Click a wall to place opening'; }
     if (event.key.toLowerCase() === 'r') { detectRoomBoundaries(); }
+    if (event.key.toLowerCase() === 'f') { tool='furniture'; firstPoint=null; status='Choose furniture preset, then click to place'; }
     if (event.key.toLowerCase() === 'v') { tool = 'select'; firstPoint = null; status = 'Select tool active'; }
     if (event.key === 'Escape') { firstPoint = null; status = 'Wall command cancelled'; }
     if (event.key === 'Delete' || event.key === 'Backspace') deleteSelected();
@@ -147,6 +155,12 @@
       <button class:active={tool === 'wall'} class="tool" onclick={() => { tool = 'wall'; selectedId = null; status = 'Click start point, then endpoint'; }}><span class="tool-icon">╱</span><span><b>Wall</b><small>Draw measured walls</small></span><kbd>W</kbd></button>
       <button class:active={tool === 'opening'} class="tool" onclick={() => {tool='opening';firstPoint=null;status='Click a wall to place opening';}}><span class="tool-icon">▱</span><span><b>Opening</b><small>Place doors & windows</small></span><kbd>O</kbd></button><div class="opening-pick"><button class:chosen={openingKind==='door'} onclick={()=>openingKind='door'}>Door</button><button class:chosen={openingKind==='window'} onclick={()=>openingKind='window'}>Window</button></div>
       <button class:active={tool === 'room'} class="tool" onclick={detectRoomBoundaries}><span class="tool-icon">▦</span><span><b>Rooms</b><small>Detect enclosed spaces</small></span><kbd>R</kbd></button>
+      <div class="panel-title settings-title">FURNITURE PRESETS</div>
+      <div class="furniture-pick">
+        {#each Object.values(FURNITURE_CATALOG) as preset}
+          <button class:chosen={furnitureKind===preset.kind} onclick={()=>{furnitureKind=preset.kind;tool='furniture';firstPoint=null;status='Click in plan to place '+preset.name;}}>{preset.name}</button>
+        {/each}
+      </div>
       <div class="panel-title settings-title">SNAPPING</div>
       <label class="setting"><span>Grid snap <small>250 mm increments</small></span><input type="checkbox" bind:checked={snap} /></label>
       <label class="setting"><span>Grid visibility</span><input type="checkbox" bind:checked={grid} /></label>
@@ -161,7 +175,7 @@
         <div class="mode-switch"><button class:chosen={viewMode === '2d'} onclick={() => viewMode = '2d'}>2D</button><button class:chosen={viewMode === '3d'} onclick={() => viewMode = '3d'}>3D</button></div><div class="toolbar-right"><span class="unit">METRES <b>⌄</b></span><button class="square" onclick={() => zoom = Math.min(zoom * 1.2, 240)}>＋</button><button class="square" onclick={() => zoom = Math.max(zoom / 1.2, 40)}>－</button><button class="square" onclick={() => zoom = 100}>⌖</button></div>
       </div>
       <section class="drawing">
-        {#if viewMode === '3d'}<ModelViewport {walls} {openings} />{/if}<div class="drawing-corner">MODEL SPACE <span>·</span> 2D</div>
+        {#if viewMode === '3d'}<ModelViewport {walls} {openings} {furniture} />{/if}<div class="drawing-corner">MODEL SPACE <span>·</span> 2D</div>
         <svg bind:this={canvas} viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid meet" class="canvas" class:grid-on={grid} class:invisible={viewMode === '3d'} onpointermove={onMove} onclick={onCanvasClick} role="application" aria-label="Interactive floor plan editor">
           <defs>
             <pattern id="smallGrid" width={zoom * .25} height={zoom * .25} patternUnits="userSpaceOnUse" x={600 % (zoom*.25)} y={360 % (zoom*.25)}><path d="M 0 0 H 100 V 100" fill="none" stroke="#272931" stroke-width="0.7" /></pattern>
@@ -170,6 +184,12 @@
           {#if grid}<rect width="1200" height="720" fill="url(#smallGrid)" /><rect width="1200" height="720" fill="url(#majorGrid)" />{/if}
           <line x1="0" y1="360" x2="1200" y2="360" stroke="#6c4d3c" stroke-opacity=".55" stroke-width="1"/><line x1="600" y1="0" x2="600" y2="720" stroke="#4a6074" stroke-opacity=".5" stroke-width="1"/>
           <g transform="translate(600 360)"><text x="12" y="-10" fill="#a27d5c" font-size="10">X</text><text x="10" y="22" fill="#7593ac" font-size="10">Y</text></g>
+          {#each furniture as item (item.id)}
+            {@const fp=furnitureFootprint(item).map(p=>worldToSvg(p))}
+            <polygon points={fp.map(p=>p.x+','+p.y).join(' ')} fill="#8caeaa" fill-opacity=".24" stroke="#8caeaa" stroke-width="2" pointer-events="none" />
+            {@const center=worldToSvg(item.position)}
+            <text x={center.x} y={center.y+4} fill="#d3e3dc" font-size="10" text-anchor="middle" pointer-events="none">{FURNITURE_CATALOG[item.kind].name}</text>
+          {/each}
           {#each rooms as room (room.id)}
             <polygon points={room.polygon.map(p => { const q=worldToSvg(p); return q.x + ',' + q.y; }).join(' ')} fill="#c9a66b" fill-opacity=".09" stroke="#c9a66b" stroke-opacity=".65" stroke-width="1.5" stroke-dasharray="5 4" pointer-events="none" />
             {@const centroid = worldToSvg({x:room.polygon.reduce((s,p)=>s+p.x,0)/room.polygon.length,y:room.polygon.reduce((s,p)=>s+p.y,0)/room.polygon.length})}
@@ -202,7 +222,7 @@
         </svg>
         <div class="coordinates"><span>ORIGIN <b>0.000, 0.000</b></span><span>SNAP <b>{snap ? '250 mm' : 'OFF'}</b></span><span>ZOOM <b>{Math.round(zoom)}%</b></span></div>
       </section>
-      <div class="statusbar"><span class="status-light"></span><span>{status}</span><span class="status-right">WALLS <b>{walls.length}</b> <span class="sep">|</span> SELECTED <b>{selectedId ? '1' : '0'}</b></span></div>
+      <div class="statusbar"><span class="status-light"></span><span>{status}</span><span class="status-right">WALLS <b>{walls.length}</b> <span class="sep">|</span> FURNITURE <b>{furniture.length}</b> <span class="sep">|</span> SELECTED <b>{selectedId ? '1' : '0'}</b></span></div>
       <section class="bottom-panel">
         <div class="properties-head"><span>PROPERTIES <i>/</i> {selectedId ? 'WALL' : 'PROJECT'}</span>{#if selectedId}<button class="delete" onclick={deleteSelected}>Delete element ×</button>{/if}</div>
         {#if selectedId && walls.find(w => w.id === selectedId)}
@@ -215,12 +235,14 @@
     </main>
     <aside class="right">
       <div class="panel-title">PROJECT <span>⌘</span></div>
-      <div class="project-card"><div class="project-icon">⌂</div><b>{project.name || 'Untitled project'}</b><small>Interior architecture</small><div class="project-divider"></div><div class="project-stat"><span>Model elements</span><b>{walls.length}</b></div><div class="project-stat"><span>Levels</span><b>{project.levels.length}</b></div><div class="project-stat"><span>Room area</span><b>{rooms.reduce((sum, room) => sum + room.area, 0).toFixed(2)} m²</b></div></div>
+      <div class="project-card"><div class="project-icon">⌂</div><b>{project.name || 'Untitled project'}</b><small>Interior architecture</small><div class="project-divider"></div><div class="project-stat"><span>Model elements</span><b>{walls.length + openings.length + furniture.length}</b></div><div class="project-stat"><span>Levels</span><b>{project.levels.length}</b></div><div class="project-stat"><span>Room area</span><b>{rooms.reduce((sum, room) => sum + room.area, 0).toFixed(2)} m²</b></div></div>
       <div class="panel-title right-title">MODEL TREE <span>⌄</span></div>
       <div class="tree-row"><span>⌄</span><span class="tree-icon">▤</span><b>Ground Floor</b></div>
       <div class="tree-children"><div class="tree-row"><span>⌄</span><span class="tree-icon">╱</span><b>Walls</b><small>{walls.length}</small></div>
       {#each walls as wall, i}<button class:selected-tree={selectedId===wall.id} class="tree-item" onclick={() => {selectedId=wall.id;tool='select';}}><span>—</span>Wall {String(i+1).padStart(2,'0')}<small>{distance(wall.start,wall.end).toFixed(2)} m</small></button>{/each}
-      <div class="tree-row"><span>›</span><span class="tree-icon">▱</span><span>Openings</span><small>{openings.length}</small></div><div class="tree-row"><span>⌄</span><span class="tree-icon">▦</span><b>Rooms</b><small>{rooms.length}</small></div>
+      <div class="tree-row"><span>›</span><span class="tree-icon">▱</span><span>Openings</span><small>{openings.length}</small></div>
+      <div class="tree-row"><span>⌄</span><span class="tree-icon">▧</span><b>Furniture</b><small>{furniture.length}</small></div>
+      {#each furniture as item, i (item.id)}<div class="tree-item"><span>—</span>{FURNITURE_CATALOG[item.kind].name}<small>{item.width.toFixed(1)}×{item.depth.toFixed(1)}</small></div>{/each}<div class="tree-row"><span>⌄</span><span class="tree-icon">▦</span><b>Rooms</b><small>{rooms.length}</small></div>
       {#each rooms as room (room.id)}<div class="tree-item room-item"><span>⌁</span>{room.name}<small>{room.area.toFixed(2)} m²</small></div>{/each}</div>
       <div class="right-footer"><button onclick={newProject}>＋ New project</button><button onclick={exportProject}>⇩ Export JSON</button></div>
     </aside>
@@ -234,7 +256,7 @@
   .project-name{display:flex;align-items:center;gap:9px;border-left:1px solid #34353c;padding-left:28px;flex:1}.project-name input{background:none;border:0;color:#d9d8d4;font-size:12px;width:180px;outline:none}.project-name small{color:#686a75;font-size:8px;letter-spacing:1.4px}.green{width:6px;height:6px;background:#90b393;border-radius:50%}
   .head-actions{display:flex;gap:10px}.head-actions button,.gold{border:1px solid #3a3b43;background:#202127;color:#b8b9c0;padding:9px 12px;border-radius:5px;font-size:10px}.head-actions button:disabled{opacity:.35}.head-actions .gold{background:#c9a66b;color:#1c1710;border-color:#c9a66b;font-weight:700}
   .layout{display:grid;grid-template-columns:218px minmax(0,1fr) 240px;flex:1;min-height:0}.left,.right{background:#17181e;padding:18px 13px;border-right:1px solid #2c2d34;position:relative;min-width:0}.right{border-right:0;border-left:1px solid #2c2d34}.panel-title{display:flex;justify-content:space-between;color:#777984;font-size:9px;letter-spacing:1.5px;padding:2px 8px 15px}.panel-title span{color:#555761}
-  .tool{width:100%;display:flex;align-items:center;gap:10px;padding:10px 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:#9b9ca5;text-align:left;margin-bottom:3px}.tool.active{background:#292720;border-color:#51432f;color:#e1c18a}.tool-icon{font-size:18px;width:22px;text-align:center}.tool b{display:block;font-size:11px;font-weight:600}.tool small{display:block;font-size:9px;color:#72747f;margin-top:4px}.tool kbd{margin-left:auto;color:#6b6d77;font-size:9px;border:1px solid #373841;border-radius:3px;padding:3px 5px}.tool.disabled{opacity:.4;cursor:not-allowed}.opening-pick{display:flex;gap:4px;padding:0 5px 8px}.opening-pick button{flex:1;border:1px solid #34353d;background:#1d1e24;color:#777984;border-radius:3px;padding:5px;font-size:9px}.opening-pick button.chosen{color:#e1c18a;background:#342d22;border-color:#665139}.settings-title{margin-top:25px;border-top:1px solid #2b2c33;padding-top:18px}.setting{display:flex;justify-content:space-between;align-items:center;padding:7px 8px;color:#b6b7bd;font-size:10px}.setting small{display:block;color:#6e707a;font-size:9px;margin-top:4px}.setting input{accent-color:#c9a66b}.tiny{background:none;border:0;color:#c9a66b}.level{display:flex;align-items:center;gap:9px;padding:10px 8px;background:#25262c;border-radius:5px}.level-icon{color:#c9a66b;font-size:16px}.level b{display:block;font-size:10px}.level small{display:block;color:#777984;font-size:9px;margin-top:3px}.active-dot{margin-left:auto;width:5px;height:5px;background:#94b596;border-radius:50%}.side-bottom{position:absolute;bottom:18px;left:20px;right:20px;border-top:1px solid #30313a;padding-top:15px}.tiny-label{font-size:8px;color:#62646e;letter-spacing:1.5px}.model-status{margin:10px 0;color:#aeb0b8;font-size:10px}.model-status span,.status-light{display:inline-block;width:5px;height:5px;background:#8eb391;border-radius:50%;margin-right:7px}.side-bottom>small{font-size:9px;line-height:1.5;color:#666873}
+  .tool{width:100%;display:flex;align-items:center;gap:10px;padding:10px 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:#9b9ca5;text-align:left;margin-bottom:3px}.tool.active{background:#292720;border-color:#51432f;color:#e1c18a}.tool-icon{font-size:18px;width:22px;text-align:center}.tool b{display:block;font-size:11px;font-weight:600}.tool small{display:block;font-size:9px;color:#72747f;margin-top:4px}.tool kbd{margin-left:auto;color:#6b6d77;font-size:9px;border:1px solid #373841;border-radius:3px;padding:3px 5px}.tool.disabled{opacity:.4;cursor:not-allowed}.furniture-pick{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 5px 8px}.furniture-pick button{border:1px solid #34353d;background:#1d1e24;color:#858791;border-radius:3px;padding:6px 4px;font-size:8px}.furniture-pick button.chosen{color:#b9d5cb;background:#26332f;border-color:#54776a}.opening-pick{display:flex;gap:4px;padding:0 5px 8px}.opening-pick button{flex:1;border:1px solid #34353d;background:#1d1e24;color:#777984;border-radius:3px;padding:5px;font-size:9px}.opening-pick button.chosen{color:#e1c18a;background:#342d22;border-color:#665139}.settings-title{margin-top:25px;border-top:1px solid #2b2c33;padding-top:18px}.setting{display:flex;justify-content:space-between;align-items:center;padding:7px 8px;color:#b6b7bd;font-size:10px}.setting small{display:block;color:#6e707a;font-size:9px;margin-top:4px}.setting input{accent-color:#c9a66b}.tiny{background:none;border:0;color:#c9a66b}.level{display:flex;align-items:center;gap:9px;padding:10px 8px;background:#25262c;border-radius:5px}.level-icon{color:#c9a66b;font-size:16px}.level b{display:block;font-size:10px}.level small{display:block;color:#777984;font-size:9px;margin-top:3px}.active-dot{margin-left:auto;width:5px;height:5px;background:#94b596;border-radius:50%}.side-bottom{position:absolute;bottom:18px;left:20px;right:20px;border-top:1px solid #30313a;padding-top:15px}.tiny-label{font-size:8px;color:#62646e;letter-spacing:1.5px}.model-status{margin:10px 0;color:#aeb0b8;font-size:10px}.model-status span,.status-light{display:inline-block;width:5px;height:5px;background:#8eb391;border-radius:50%;margin-right:7px}.side-bottom>small{font-size:9px;line-height:1.5;color:#666873}
   .main{min-width:0;display:flex;flex-direction:column;background:#121318}.toolbar{height:48px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #2b2c33;padding:0 17px}.view-label{display:flex;align-items:center;gap:9px;font-size:9px;letter-spacing:1px}.view-icon{color:#c9a66b;font-size:16px}.view-label small{color:#71737d}.slash{color:#4b4d56}.toolbar-right{display:flex;align-items:center;gap:5px}.unit{font-size:9px;color:#8d8f98;margin-right:10px}.unit b{color:#c9a66b;margin-left:5px}.square{height:26px;width:28px;border:1px solid #34353d;border-radius:4px;background:#1d1e24;color:#b4b5bc;font-size:13px}
   .drawing{position:relative;flex:1;min-height:250px;margin:12px;border:1px solid #2c2d35;border-radius:6px;overflow:hidden;background:#14151a}.drawing-corner{position:absolute;top:12px;left:14px;z-index:1;color:#777984;font-size:8px;letter-spacing:1.3px;pointer-events:none}.drawing-corner span{color:#c9a66b;margin:0 5px}.canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}.canvas.grid-on{background:#15161b}.canvas.invisible{visibility:hidden}.mode-switch{display:flex;gap:3px;margin-left:auto;margin-right:12px}.mode-switch button{border:1px solid #34353d;background:#1d1e24;color:#777984;padding:5px 9px;border-radius:3px;font-size:9px}.mode-switch button.chosen{background:#342d22;color:#e1c18a;border-color:#665139}.coordinates{position:absolute;bottom:10px;left:12px;right:12px;display:flex;gap:16px;font-size:8px;letter-spacing:.7px;color:#666873;pointer-events:none}.coordinates b{color:#a4a5ad;font-weight:500}
   .statusbar{height:28px;border-top:1px solid #292a31;border-bottom:1px solid #292a31;display:flex;align-items:center;padding:0 14px;gap:6px;color:#8e9099;font-size:9px}.status-right{margin-left:auto;color:#666873;font-size:8px;letter-spacing:1px}.status-right b{color:#b6b7bd}.sep{margin:0 8px;color:#42444d}
