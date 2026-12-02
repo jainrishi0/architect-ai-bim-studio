@@ -383,7 +383,7 @@
         <div class="mode-switch"><button class:chosen={viewMode === '2d'} onclick={() => viewMode = '2d'}>2D</button><button class:chosen={viewMode === '3d'} onclick={() => viewMode = '3d'}>3D</button></div><div class="toolbar-right"><label class="unit">DISPLAY UNITS <select aria-label="Project display units" bind:value={project.units}><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option><option value="ft">ft</option><option value="in">in</option></select></label><button class="square" onclick={() => zoom = Math.min(zoom * 1.2, 240)}>＋</button><button class="square" onclick={() => zoom = Math.max(zoom / 1.2, 40)}>－</button><button class="square" onclick={() => zoom = 100}>⌖</button></div>
       </div>
       <section class="drawing">
-        {#if viewMode === '3d'}<ModelViewport {walls} {openings} {furniture} {finishes} levels={project.levels} />{/if}<div class="drawing-corner">MODEL SPACE <span>·</span> 2D</div>
+        {#if viewMode === '3d'}<ModelViewport {walls} {openings} {furniture} {finishes} {slabs} levels={project.levels} />{/if}<div class="drawing-corner">MODEL SPACE <span>·</span> 2D</div>
         <svg bind:this={canvas} viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid meet" class="canvas" class:grid-on={grid} class:invisible={viewMode === '3d'} onpointermove={onMove} onclick={onCanvasClick} onkeydown={handleKey} tabindex="0" role="application" aria-label="Interactive floor plan editor">
           <defs>
             <pattern id="smallGrid" width={zoom * .25} height={zoom * .25} patternUnits="userSpaceOnUse" x={600 % (zoom*.25)} y={360 % (zoom*.25)}><path d="M 0 0 H 100 V 100" fill="none" stroke="#272931" stroke-width="0.7" /></pattern>
@@ -392,6 +392,7 @@
           {#if grid}<rect width="1200" height="720" fill="url(#smallGrid)" /><rect width="1200" height="720" fill="url(#majorGrid)" />{/if}
           <line x1="0" y1="360" x2="1200" y2="360" stroke="#6c4d3c" stroke-opacity=".55" stroke-width="1"/><line x1="600" y1="0" x2="600" y2="720" stroke="#4a6074" stroke-opacity=".5" stroke-width="1"/>
           <g transform="translate(600 360)"><text x="12" y="-10" fill="#a27d5c" font-size="10">X</text><text x="10" y="22" fill="#7593ac" font-size="10">Y</text></g>
+          {#each slabs.filter(slab=>slab.levelId===activeLevelId) as slab (slab.id)}<polygon points={slab.polygon.map(p=>{const q=worldToSvg(p);return q.x+','+q.y;}).join(' ')} fill={finishes.find(f=>f.id===slab.finishId)?.colorHex??'#c8c0b2'} fill-opacity=".48" stroke={selectedId===slab.id?'#e5bd7d':'#a39a8b'} stroke-width="2" onclick={(event)=>{event.stopPropagation();selectedId=slab.id;tool='select';status=slab.name+' selected';}}/>{/each}
           {#each visibleFurniture as item (item.id)}
             {@const fp=furnitureFootprint({...item,parameters:item.parameters??{}}).map(p=>worldToSvg(p))}
             <polygon points={fp.map(p=>p.x+','+p.y).join(' ')} fill="#8caeaa" fill-opacity=".24" stroke="#8caeaa" stroke-width="2" pointer-events="none" />
