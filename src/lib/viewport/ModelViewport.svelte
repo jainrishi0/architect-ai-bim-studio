@@ -82,8 +82,8 @@
     let frame=0;const animate=()=>{frame=requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);};animate();
     return ()=>{cancelAnimationFrame(frame);observer.disconnect();controls.dispose();renderer.dispose();renderer.domElement.remove();scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose());}});};
   });
-  $: if(wallGroup) rebuildWalls();
-  $: if(furnitureGroup) rebuildFurniture();
+  $: if(wallGroup) { walls; openings; rebuildWalls(); }
+  $: if(furnitureGroup) { furniture; rebuildFurniture(); }
 </script>
 <div class="viewport" bind:this={host} aria-label="Interactive 3D building model">
   {#if walls.length===0}<div class="hint">3D MODEL · Add walls in Floor Plan to build the model</div>{:else}<div class="count">{walls.length} WALLS · {openings.length} OPENINGS · {furniture.length} FURNITURE · ORBIT / PAN / ZOOM</div>{/if}
