@@ -59,6 +59,13 @@ export function validateProject(project: Project): ModelIssue[] {
     if (!levelIds.has(slab.levelId)) issues.push({code:'MISSING_LEVEL',severity:'error',elementId:slab.id,message:'Slab references a level that does not exist.'});
     if (slab.finishId&&!project.finishes.some(finish=>finish.id===slab.finishId)) issues.push({code:'UNKNOWN_SLAB_FINISH',severity:'warning',elementId:slab.id,message:'Slab finish is missing from the material library.'});
   });
+  project.ramps?.forEach(ramp=>{
+    register(ramp.id,'Ramp');
+    if(!levelIds.has(ramp.levelId))issues.push({code:'MISSING_LEVEL',severity:'error',elementId:ramp.id,message:'Ramp references a level that does not exist.'});
+    if(![ramp.position.x,ramp.position.y,ramp.width,ramp.run,ramp.rise,ramp.thickness,ramp.rotation].every(Number.isFinite)||ramp.width<=0||ramp.run<=0||ramp.rise<0||ramp.thickness<=0)issues.push({code:'INVALID_RAMP_GEOMETRY',severity:'error',elementId:ramp.id,message:'Ramp dimensions must be finite, with positive width/run/thickness and non-negative rise.'});
+    if(ramp.run>0&&ramp.rise/ramp.run>1/12+1e-6)issues.push({code:'RAMP_SLOPE_EXCEEDS_1_12',severity:'warning',elementId:ramp.id,message:'Ramp slope exceeds the 1:12 design target; verify applicable accessibility rules and landings.'});
+    if(ramp.finishId&&!project.finishes.some(f=>f.id===ramp.finishId))issues.push({code:'UNKNOWN_RAMP_FINISH',severity:'warning',elementId:ramp.id,message:'Ramp finish is missing from the material library.'});
+  });
   project.stairs?.forEach(stair=>{
     register(stair.id,'Stair');
     if(!levelIds.has(stair.levelId))issues.push({code:'MISSING_LEVEL',severity:'error',elementId:stair.id,message:'Stair references a level that does not exist.'});
