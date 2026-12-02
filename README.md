@@ -39,7 +39,7 @@ The current working slice includes:
 - Editable layered wall assemblies, room finish assignments, wall/room/slab/assembly/column/beam/stair/ramp/railing/roof quantity schedules, including a 1:12 ramp slope flag, and host/storey-linked door-window schedule
 - Wall elevations, fitted A3 plan sheets, vector plan SVG, millimetre-based plan DXF, and diagrammatic straight-cut section SVG exports
 - Full-model JSON import/export with schema normalization and validation feedback
-- IFC4 STEP semantic exchange prototype for storeys, walls, openings, spaces, furniture, containment and property sets
+- IFC4 STEP exchange prototype with metre units, spatial placements, swept-solid walls/columns/beams, opening void/fill relations, and semantic property sets for other model types
 - Validated JSON model-batch preview/approval covering supported wall, opening, room, slab, furniture and finish commands
 - Atomic validated model transactions as a foundation for future AI-generated edits
 
@@ -47,7 +47,7 @@ CI currently runs Svelte/TypeScript checks, Vitest, and the production build. Pa
 
 ## Not yet complete
 
-Full schema-validated IFC4 geometry and import/round-trip, PDF output, complete multi-view/editable sheet composition, true solid section generation, automatic wall trimming/mitres, interactive slab-void editing and edge conditions, detailed millwork/cabinetry, lighting/ceiling systems, circulation/accessibility/clash analysis, and a connected AI provider with persistent audit history remain in development. The current section export is diagrammatic; IFC export is semantic and not yet validator-certified. See the roadmap for the detailed status.
+Full schema-validated IFC4 geometry and import/round-trip, PDF output, complete multi-view/editable sheet composition, true solid section generation, automatic wall trimming/mitres, interactive slab-void editing and edge conditions, detailed millwork/cabinetry, lighting/ceiling systems, circulation/accessibility/clash analysis, and a connected AI provider with persistent audit history remain in development. Section SVG includes model-derived profiles for several cut elements but is not a complete construction-section engine. IFC is not independently schema-validated or round-trip certified; solid geometry currently covers walls, columns and beams, while other types are semantic-only. See the roadmap for the detailed status.
 
 ## Development
 
