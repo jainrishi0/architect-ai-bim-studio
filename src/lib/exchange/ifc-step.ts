@@ -82,7 +82,7 @@ export function exportIfc4Step(project:Project):string{
  for(const w of project.walls){
   const dx=w.end.x-w.start.x,dy=w.end.y-w.start.y,len=Math.hypot(dx,dy),parent=storeyPlacementRefs.get(w.levelId);
   if(len<1e-7||!parent)continue;
-  const p=emit('IFCCARTESIANPOINT','('+w.start.x+','+w.start.y+',0.)');
+  const p=emit('IFCCARTESIANPOINT','('+stepReal(w.start.x)+','+stepReal(w.start.y)+',0.)');
   const horizontal=emit('IFCDIRECTION','('+stepReal(dx/len)+','+stepReal(dy/len)+',0.)'),normal=emit('IFCDIRECTION','('+stepReal(-dy/len)+','+stepReal(dx/len)+',0.)');
   const axis=emit('IFCAXIS2PLACEMENT3D',ref(p)+','+ref(normal)+','+ref(horizontal)),placement=emit('IFCLOCALPLACEMENT',ref(parent)+','+ref(axis));
   const profile=rectangle(len,w.height),localAxis=axisAt(0,0,0),item=solidItem(profile,localAxis,w.thickness),shape=shapeFromItems([item]);
@@ -94,7 +94,7 @@ export function exportIfc4Step(project:Project):string{
   const placement=placeAt(parent,c.position.x,c.position.y,0,c.rotation);let profile:number;
   if(c.shape==='circular'){
    const pp=emit('IFCCARTESIANPOINT','(0.,0.)'),pd=emit('IFCDIRECTION','(1.,0.)'),pa=emit('IFCAXIS2PLACEMENT2D',ref(pp)+','+ref(pd));
-   profile=emit('IFCCIRCLEPROFILEDEF','.AREA.,$,'+ref(pa)+','+(c.width/2));
+   profile=emit('IFCCIRCLEPROFILEDEF','.AREA.,$,'+ref(pa)+','+stepReal(c.width/2));
   }else profile=rectangle(c.width,c.depth);
   const shape=shapeFromItems([solidItem(profile,axisAt(0,0,0),c.height)]);geom.set(c.id,{placement,shape});
  }
@@ -177,7 +177,7 @@ export function exportIfc4Step(project:Project):string{
     for(let i=1;i<plane.points.length-1;i++)triangles.push([base+1,base+i+1,base+i+2]);
    }
    if(!triangles.length)continue;
-   const pointList=emit('IFCCARTESIANPOINTLIST3D','('+coordinates.map(point=>'('+point.join(',')+')').join(',')+')');
+   const pointList=emit('IFCCARTESIANPOINTLIST3D','('+coordinates.map(point=>'('+point.map(stepReal).join(',')+')').join(',')+')');
    const faceSet=emit('IFCTRIANGULATEDFACESET',ref(pointList)+',$,.F.,('+triangles.map(face=>'('+face.join(',')+')').join(',')+'),$');
    const rep=emit('IFCSHAPEREPRESENTATION',ref(bodyContext)+",'Body','Tessellation',("+ref(faceSet)+")"),shape=emit('IFCPRODUCTDEFINITIONSHAPE','$,$,('+ref(rep)+')');
    const placement=placeAt(parent,0,0,0);geom.set(roof.id,{placement,shape});
