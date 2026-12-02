@@ -15,6 +15,12 @@ describe('atomic model transactions',()=>{
     expect(()=>applyModelTransaction(p,[{type:'add-wall',wall:{id:'bad',start:{x:0,y:0},end:{x:0,y:0},thickness:0,height:3,levelId:level}}])).toThrow(ModelTransactionError);
     expect(p.walls).toHaveLength(0);
   });
+  it('supports atomic column placement and parameter updates',()=>{
+    const p=createEmptyProject(),level=p.levels[0].id;
+    const column={id:'C-1',position:{x:1,y:1},shape:'rectangular' as const,width:.3,depth:.3,height:3,rotation:0,levelId:level};
+    const result=applyModelTransaction(p,[{type:'add-column',column},{type:'update-column',columnId:'C-1',patch:{height:3.5,rotation:.2}}]);
+    expect(result.project.columns?.[0].height).toBe(3.5);expect(result.changedElementIds).toEqual(['C-1']);
+  });
   it('atomically edits hosted openings and slab void polygons',()=>{
     const p=createEmptyProject(),level=p.levels[0].id;
     p.walls.push({id:'wall-tx',start:{x:0,y:0},end:{x:5,y:0},thickness:.2,height:3,levelId:level});
