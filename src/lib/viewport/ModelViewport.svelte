@@ -52,6 +52,7 @@
     furnitureGroup.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose());}});
     furnitureGroup.clear();
     const material = (color:number) => new THREE.MeshStandardMaterial({color,roughness:.75});
+    const colorHex=(value:string)=>Number.parseInt(value.replace('#',''),16);
     const part = (g:THREE.Group,x:number,y:number,z:number,w:number,h:number,d:number,color:number) => {
       const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);
     };
@@ -59,7 +60,7 @@
       const g=new THREE.Group();g.position.set(item.position.x,0,-item.position.y);g.rotation.y=-item.rotation;furnitureGroup.add(g);
       const w=item.width,d=item.depth,h=item.height,p=item.parameters??{};
       const seat=p.seatHeight??Math.min(.46,h*.55),back=p.backHeight??h*.9,arm=p.armHeight??h*.7,top=p.topThickness??.06,leg=p.legHeight??Math.max(.08,h-top),panel=p.panelThickness??.025;
-      const finish=p.finishColor??'#8a8174',fabric=p.upholsteryColor??'#77695c';
+      const finish=colorHex(p.finishColor??'#8a8174'),fabric=colorHex(p.upholsteryColor??'#77695c');
       if(item.kind==='sofa'||item.kind==='armchair'||item.kind==='bench'){const sw=item.kind==='armchair'?w*.78:w,sd=item.kind==='bench'?d*.86:d*.82;part(g,0,seat*.48,0,sw,seat*.22,sd,fabric);part(g,0,seat+(back-seat)*.45,-d*.38,sw,Math.max(.12,back-seat),.12,fabric);if(item.kind!=='bench'){part(g,-w*.44,arm*.48,0,w*.12,arm,d*.9,finish);part(g,w*.44,arm*.48,0,w*.12,arm,d*.9,finish);}for(const sx of [-1,1])for(const sz of [-1,1])part(g,sx*w*.38,seat*.22,sz*d*.34,.045,seat*.42,.045,finish);}
       else if(item.kind==='bed'){part(g,0,.18,0,w,.32,d,finish);part(g,0,.37,0,w*.94,.12,d*.91,0xd5cbb9);part(g,0,h*.55,-d*.46,w,.75,.1,finish);part(g,-w*.25,.49,-d*.28,w*.35,.12,.25,0xe7dfd2);part(g,w*.25,.49,-d*.28,w*.35,.12,.25,0xe7dfd2);}
       else if(['dining-table','desk','coffee-table','side-table','vanity','kitchen-island'].includes(item.kind)){part(g,0,h-top/2,0,w,top,d,finish);for(const sx of [-1,1])for(const sz of [-1,1])part(g,sx*w*.42,leg/2,sz*d*.38,.06,Math.max(.05,leg),.06,finish);for(let n=0;n<Math.min(4,p.drawerCount??0);n++)part(g,0,h*.65-n*.09,d/2+.012,w*.35,.07,.025,finish);}
@@ -84,7 +85,7 @@
     const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};
     const observer=new ResizeObserver(resize);observer.observe(host);resize();
     let frame=0;const animate=()=>{frame=requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);};animate();
-    return ()=>{cancelAnimationFrame(frame);observer.disconnect();controls.dispose();renderer.dispose();renderer.domElement.remove();scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose());}});};
+    return ()=>{cancelAnimationFrame(frame);observer.disconnect();controls.dispose();renderer.dispose();renderer.domElement.remove();scene.traverse((o:THREE.Object3D)=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose());}});};
   });
   $: if(wallGroup) { walls; openings; finishes; rebuildWalls(); }
   $: if(furnitureGroup) { furniture; rebuildFurniture(); }
