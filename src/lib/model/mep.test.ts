@@ -47,7 +47,7 @@ describe('MEP model entities',()=>{
     expect(project.mepDevices).toBeUndefined();
   });
   it('normalizes pre-MEP projects without breaking schema-v1 migration',()=>{
-    const legacy=createEmptyProject('legacy') as Record<string,unknown>;
+    const legacy=createEmptyProject('legacy') as unknown as Record<string,unknown>;
     delete legacy.mepDevices;delete legacy.mepRuns;
     const migrated=migrateProjectData(legacy);
     expect(migrated?.mepDevices).toEqual([]);
