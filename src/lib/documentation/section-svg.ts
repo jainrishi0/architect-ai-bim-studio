@@ -2,7 +2,7 @@ import type {Project,Point2D} from '../model/types';
 import {formatLength} from '../geometry/length-format';
 
 export interface SectionLine { start:Point2D; end:Point2D; name?:string; }
-interface Cut { station:number; wallId:string; level:number; height:number; thickness:number; openingCuts:{kind:string;bottom:number;top:number;width:number;offset:number}[]; }
+interface Cut { station:number; wallId:string; wallPosition:number; level:number; height:number; thickness:number; openingCuts:{kind:string;bottom:number;top:number;width:number;offset:number}[]; }
 
 /** Produces an editable-vector section diagram from a straight plan cut.
  * Walls intersected by the cut are shown in elevation at their station.
@@ -19,7 +19,7 @@ export function generateSectionSvg(project:Project,line:SectionLine):string {
   const t=(dx*wy-dy*wx)/den,u=(dx*vy-dy*vx)/den;
   if(t<0||t>1||u<0||u>1)continue;
   const level=project.levels.find(l=>l.id===wall.levelId);
-  cuts.push({station:t*len,wallId:wall.id,level:level?.elevation??0,height:Math.max(0,wall.height),thickness:Math.max(.01,wall.thickness),openingCuts:project.openings.filter(o=>o.wallId===wall.id).map(o=>({kind:o.kind,bottom:Math.max(0,o.sill),top:Math.max(0,o.sill+o.height),width:o.width,offset:o.offset}))});
+  cuts.push({station:t*len,wallId:wall.id,wallPosition:u* Math.hypot(wx,wy),level:level?.elevation??0,height:Math.max(0,wall.height),thickness:Math.max(.01,wall.thickness),openingCuts:project.openings.filter(o=>o.wallId===wall.id).map(o=>({kind:o.kind,bottom:Math.max(0,o.sill),top:Math.max(0,o.sill+o.height),width:o.width,offset:o.offset}))});
  }
  cuts.sort((a,b)=>a.station-b.station);
  const maxZ=Math.max(3,...project.levels.map(l=>l.elevation+(l.height??3)),...cuts.map(c=>c.level+c.height));
@@ -33,7 +33,7 @@ export function generateSectionSvg(project:Project,line:SectionLine):string {
   out.push(`<rect x="${x-w/2}" y="${base}" width="${w}" height="${cut.height}" fill="#d9d4ca" stroke="#292929" stroke-width=".025"/>`);
   const wall=project.walls.find(v=>v.id===cut.wallId)!;
   const wallLength=Math.hypot(wall.end.x-wall.start.x,wall.end.y-wall.start.y);
-  for(const op of project.openings.filter(o=>o.wallId===cut.wallId)){
+  for(const op of project.openings.filter(o=>o.wallId===cut.wallId&&cut.wallPosition>=o.offset-o.width/2&&cut.wallPosition<=o.offset+o.width/2)){
    const opx=Math.min(wallLength,Math.max(0,op.offset)),lo=Math.max(0,op.sill),hi=Math.min(cut.height,op.sill+op.height);
    if(hi>lo)out.push(`<rect x="${x-w/2-.02}" y="${Y(cut.level+hi)}" width="${w+.04}" height="${hi-lo}" fill="white" stroke="#477b91" stroke-width=".02"/>`);
    out.push(`<text x="${x}" y="${Y(cut.level+hi)-.06}" text-anchor="middle" font-size=".11" fill="#477b91">${esc(op.kind)}</text>`);
