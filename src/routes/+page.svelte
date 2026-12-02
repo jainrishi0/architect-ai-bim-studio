@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { createEmptyProject, type Point2D, type Wall, type Opening, type Room, type Furniture, type FurnitureKind } from '$lib/model/types';
+  import { createEmptyProject, type Point2D, type Wall, type Opening, type Room, type Furniture, type FurnitureKind, type MaterialFinish } from '$lib/model/types';
   import { detectRooms } from '$lib/geometry/rooms';
   import { createFurniture, furnitureFootprint, FURNITURE_CATALOG } from '$lib/geometry/furniture';
+  import { buildWallFinishTakeoff } from '$lib/geometry/finishes';
   import { distance, snapPoint } from '$lib/geometry/measure';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
@@ -14,6 +15,7 @@
   let openings: Opening[] = [];
   let rooms: Room[] = [];
   let furniture: Furniture[] = [];
+  let finishes: MaterialFinish[] = [];
   let furnitureKind: FurnitureKind = 'sofa';
   let openingKind: 'door' | 'window' = 'door';
   let selectedId: string | null = null;
@@ -32,7 +34,7 @@
       if (saved) {
         const data = JSON.parse(saved);
         if (data?.schemaVersion === 1 && Array.isArray(data.walls) && Array.isArray(data.levels)) {
-          project = data; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; furniture = Array.isArray(data.furniture) ? data.furniture : []; project.rooms = rooms; project.furniture = furniture; status = 'Project restored from local autosave';
+          project = data; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; furniture = Array.isArray(data.furniture) ? data.furniture : []; finishes = Array.isArray(data.finishes) ? data.finishes : []; project.rooms = rooms; project.furniture = furniture; project.finishes = finishes; status = 'Project restored from local autosave';
         }
       }
     } catch { status = 'Autosave could not be read; starting a fresh project'; }
@@ -40,7 +42,7 @@
   });
 
   $: if (hydrated) {
-    try { localStorage.setItem('architect-ai-bim-project-v1', JSON.stringify({ ...project, walls, openings, rooms, furniture, updatedAt: new Date().toISOString() })); }
+    try { localStorage.setItem('architect-ai-bim-project-v1', JSON.stringify({ ...project, walls, openings, rooms, furniture, finishes, updatedAt: new Date().toISOString() })); }
     catch { /* Storage may be disabled or full; manual export remains available. */ }
   }
   let status = 'Click once to start a wall, then click to finish';
@@ -73,6 +75,15 @@
     saveUndo();furniture=furniture.map(f=>f.id===selectedId?{...f,rotation:f.rotation+delta}:f);project.furniture=furniture;
     status='Furniture rotated · '+Math.round((furniture.find(f=>f.id===selectedId)!.rotation*180/Math.PI)%360)+'°';
   }
+  function createDefaultWallFinish() {
+    const finish: MaterialFinish = { id: crypto.randomUUID(), name: 'Warm mineral paint', category: 'wall', colorHex: '#e5dfd2', finish: 'Matte', unit: 'm²', wastePercent: 8, notes: 'Editable starter finish' };
+    finishes = [...finishes, finish]; project.finishes = finishes; status = 'Starter finish added to project library';
+  }
+  function assignWallFinish(finishId: string) {
+    if (!selectedId || !walls.some(w => w.id === selectedId)) return;
+    saveUndo(); walls = walls.map(w => w.id === selectedId ? { ...w, finishId: finishId || undefined } : w); status = finishId ? 'Wall finish assigned' : 'Wall finish cleared';
+  }
+  $: finishTakeoff = buildWallFinishTakeoff(walls, openings, finishes);
   function detectRoomBoundaries() {
     saveUndo();
     const detected = detectRooms(walls, 1);
@@ -139,7 +150,7 @@
     project = createEmptyProject('Untitled interior'); saveUndo(); walls = []; openings = []; rooms = []; furniture = []; project.rooms = []; project.furniture = []; firstPoint = null; selectedId = null; status = 'New project created';
   }
   function exportProject() {
-    const payload = { ...project, walls, openings, rooms, furniture, updatedAt: new Date().toISOString() };
+    const payload = { ...project, walls, openings, rooms, furniture, finishes, updatedAt: new Date().toISOString() };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = 'architect-ai-project.json'; a.click(); URL.revokeObjectURL(url);
@@ -260,6 +271,7 @@
         {:else if selectedId && walls.find(w => w.id === selectedId)}
           {@const selected = walls.find(w => w.id === selectedId)!}
           <div class="properties-grid"><div><small>Length</small><b>{wallLength.toFixed(3)} m</b></div><div><small>Thickness</small><b>{(selected.thickness*1000).toFixed(0)} mm</b></div><div><small>Height</small><b>{selected.height.toFixed(2)} m</b></div><div><small>Element ID</small><b class="id">{selected.id.slice(0,8).toUpperCase()}</b></div></div>
+          <div class="finish-assignment"><label>Wall finish <select value={selected.finishId ?? ''} onchange={(event)=>assignWallFinish(event.currentTarget.value)}><option value="">Unassigned</option>{#each finishes.filter(f=>f.category==='wall') as finish}<option value={finish.id}>{finish.name}</option>{/each}</select></label><button onclick={createDefaultWallFinish}>＋ Add starter finish</button></div>
         {:else}
           <div class="empty-properties">Select a model element to inspect its dimensions and properties. Draw walls with the Wall tool to begin your plan.</div>
         {/if}
@@ -276,6 +288,8 @@
       <div class="tree-row"><span>⌄</span><span class="tree-icon">▧</span><b>Furniture</b><small>{furniture.length}</small></div>
       {#each furniture as item, i (item.id)}<div class="tree-item"><span>—</span>{FURNITURE_CATALOG[item.kind].name}<small>{item.width.toFixed(1)}×{item.depth.toFixed(1)}</small></div>{/each}<div class="tree-row"><span>⌄</span><span class="tree-icon">▦</span><b>Rooms</b><small>{rooms.length}</small></div>
       {#each rooms as room (room.id)}<div class="tree-item room-item"><span>⌁</span>{room.name}<small>{room.area.toFixed(2)} m²</small></div>{/each}</div>
+      <div class="panel-title right-title">FINISH TAKEOFF <span>{finishTakeoff.length}</span></div>
+      <div class="finish-list">{#if finishTakeoff.length === 0}<small>Assign a wall finish to generate area and order quantities.</small>{:else}{#each finishTakeoff as row}<div class="finish-row"><b>{row.finish.name}</b><small>{row.elementCount} walls · {row.netArea.toFixed(2)} m² net</small><small>Order: {row.orderQuantity.toFixed(row.unit==='m²'?2:0)} {row.unit} incl. waste</small></div>{/each}{/if}</div>
       <div class="right-footer"><button onclick={newProject}>＋ New project</button><button onclick={exportProject}>⇩ Export JSON</button></div>
     </aside>
   </div>
@@ -293,6 +307,7 @@
   .drawing{position:relative;flex:1;min-height:250px;margin:12px;border:1px solid #2c2d35;border-radius:6px;overflow:hidden;background:#14151a}.drawing-corner{position:absolute;top:12px;left:14px;z-index:1;color:#777984;font-size:8px;letter-spacing:1.3px;pointer-events:none}.drawing-corner span{color:#c9a66b;margin:0 5px}.canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}.canvas.grid-on{background:#15161b}.canvas.invisible{visibility:hidden}.mode-switch{display:flex;gap:3px;margin-left:auto;margin-right:12px}.mode-switch button{border:1px solid #34353d;background:#1d1e24;color:#777984;padding:5px 9px;border-radius:3px;font-size:9px}.mode-switch button.chosen{background:#342d22;color:#e1c18a;border-color:#665139}.coordinates{position:absolute;bottom:10px;left:12px;right:12px;display:flex;gap:16px;font-size:8px;letter-spacing:.7px;color:#666873;pointer-events:none}.coordinates b{color:#a4a5ad;font-weight:500}
   .statusbar{height:28px;border-top:1px solid #292a31;border-bottom:1px solid #292a31;display:flex;align-items:center;padding:0 14px;gap:6px;color:#8e9099;font-size:9px}.status-right{margin-left:auto;color:#666873;font-size:8px;letter-spacing:1px}.status-right b{color:#b6b7bd}.sep{margin:0 8px;color:#42444d}
   .bottom-panel{height:145px;flex-shrink:0;padding:12px 16px}.properties-head{display:flex;justify-content:space-between;color:#777984;font-size:9px;letter-spacing:1.2px}.properties-head i{font-style:normal;color:#c9a66b;margin:0 6px}.delete{border:0;background:none;color:#cf8e7e;font-size:9px}.properties-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:20px}.properties-grid small{display:block;color:#747680;font-size:9px;margin-bottom:7px}.properties-grid b{font-size:12px;font-weight:500}.properties-grid .id{font-size:10px;color:#c9a66b}.empty-properties{color:#696b75;font-size:10px;margin-top:18px}
+  .finish-assignment{display:flex;align-items:center;gap:12px;margin-top:13px;color:#aeb0b8;font-size:10px}.finish-assignment label{display:flex;align-items:center;gap:8px}.finish-assignment select{background:#202127;color:#d7d7d3;border:1px solid #41424a;padding:6px;border-radius:4px;max-width:220px}.finish-assignment button{background:#28251f;border:1px solid #5b4a32;color:#d6b77f;border-radius:4px;padding:6px 9px;font-size:9px}.finish-list{padding:0 7px;max-height:190px;overflow:auto}.finish-list>small{color:#777984;font-size:9px;line-height:1.5}.finish-row{border-bottom:1px solid #30313a;padding:8px 0}.finish-row b{display:block;color:#c9c9c5;font-size:10px;font-weight:500}.finish-row small{display:block;color:#858791;font-size:9px;margin-top:4px}
   .project-card{padding:13px 11px;background:#22232a;border:1px solid #30313a;border-radius:6px}.project-icon{font-size:17px;color:#c9a66b;margin-bottom:9px}.project-card>b{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis}.project-card>small{display:block;color:#777984;font-size:9px;margin-top:4px}.project-divider{height:1px;background:#383941;margin:14px 0 10px}.project-stat{display:flex;justify-content:space-between;color:#777984;font-size:9px;margin:9px 0}.project-stat b{color:#c5c6cc;font-weight:500}.right-title{margin-top:26px;border-top:1px solid #30313a;padding-top:17px}.tree-row{display:flex;align-items:center;gap:8px;color:#b5b6bd;font-size:10px;padding:8px 4px}.tree-row>b{font-weight:500}.tree-icon{color:#c9a66b}.tree-row small,.tree-item small{margin-left:auto;color:#747680;font-size:9px}.tree-children{padding-left:10px}.tree-item{width:100%;display:flex;align-items:center;gap:8px;padding:7px 6px;border:0;background:transparent;color:#858791;font-size:9px;text-align:left;border-radius:3px}.tree-item.selected-tree{background:#332d22;color:#e0bd80}.muted{color:#656771}.right-footer{position:absolute;bottom:18px;left:13px;right:13px;display:grid;gap:7px}.right-footer button{background:#22232a;border:1px solid #353640;color:#aeb0b8;padding:9px;border-radius:4px;text-align:left;font-size:10px}
   @media(max-width:1050px){.layout{grid-template-columns:180px minmax(0,1fr)}.right{display:none}.bar{gap:15px}.project-name{padding-left:15px}}
   @media(max-width:680px){.layout{grid-template-columns:54px minmax(0,1fr)}.left{padding:14px 5px}.panel-title,.tool small,.tool kbd,.setting,.level,.side-bottom{display:none}.tool{justify-content:center;padding:10px 2px}.tool>span:nth-child(2){display:none}.tool-icon{font-size:19px}.settings-title{display:block;font-size:0;padding:0;margin:12px 0;border:0}.bar{padding:0 10px}.brand{min-width:auto}.brand>span:nth-child(2),.project-name small{display:none}.project-name{padding-left:8px}.project-name input{width:95px}.head-actions .quiet{display:none}.drawing{margin:6px}.bottom-panel{height:115px;padding:10px}.properties-grid{grid-template-columns:repeat(2,1fr);margin-top:10px}.empty-properties{line-height:1.4}.status-right{display:none}}
