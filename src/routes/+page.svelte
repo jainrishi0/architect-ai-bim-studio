@@ -68,7 +68,7 @@
   let canvas: SVGSVGElement;
 
   const worldToSvg = (p: Point2D) => ({ x: 600 + p.x * zoom, y: 360 - p.y * zoom });
-  function eventPoint(event: PointerEvent): Point2D {
+  function eventPoint(event: MouseEvent): Point2D {
     const rect = canvas.getBoundingClientRect();
     return { x: (event.clientX - rect.left) * 1200 / rect.width, y: (event.clientY - rect.top) * 720 / rect.height };
   }
@@ -193,7 +193,7 @@
     status = rooms.length ? ('Detected ' + rooms.length + ' enclosed room(s) · areas calculated') : 'No enclosed rooms found — close wall loops and detect again';
   }
   function onMove(event: PointerEvent) { cursor = svgToWorld(eventPoint(event)); }
-  function onCanvasClick(event: PointerEvent) {
+  function onCanvasClick(event: MouseEvent) {
     const point = svgToWorld(eventPoint(event));
     if (tool === 'furniture') {
       saveUndo();
@@ -227,7 +227,7 @@
       if (!firstPoint) { firstPoint = point; status = 'Dimension: select second point · Esc cancels'; }
       else { if (distance(firstPoint,point)<0.001) { status='Dimension points too close'; return; } saveUndo(); dimensions=[...dimensions,{id:crypto.randomUUID(),start:firstPoint,end:point,offset:0.3,levelId:activeLevelId,type:'aligned',precision:2}]; project.dimensions=dimensions; firstPoint=null; status='Aligned dimension placed · '+distance(dimensions[dimensions.length-1].start,dimensions[dimensions.length-1].end).toFixed(2)+' m'; }
     } else {
-      const hitFurniture=[...furniture].reverse().find(item=>pointInPolygon(point,furnitureFootprint(item)));
+      const hitFurniture=[...furniture].reverse().find(item=>pointInPolygon(point,furnitureFootprint({...item,parameters:item.parameters??{}})));
       if(hitFurniture){selectedId=hitFurniture.id;tool='select';status=FURNITURE_CATALOG[hitFurniture.kind].name+' selected · Q/E rotate · Delete remove';return;}
       const nearest = [...walls].reverse().find(w => {
         const a = worldToSvg(w.start), b = worldToSvg(w.end);
