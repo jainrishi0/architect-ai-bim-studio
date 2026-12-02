@@ -68,6 +68,11 @@
       mesh.position.y=(levels.find(level=>level.id===slab.levelId)?.elevation??0)-slab.thickness;mesh.receiveShadow=true;mesh.castShadow=true;slabGroup.add(mesh);
     }
   }
+  function rebuildRamps(){
+    if(!rampGroup)return;
+    rampGroup.traverse((o:THREE.Object3D)=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach((m:THREE.Material)=>m.dispose());}});rampGroup.clear();
+    for(const ramp of ramps){if(ramp.run<=0||ramp.width<=0||ramp.thickness<=0)continue;const level=levels.find(l=>l.id===ramp.levelId)?.elevation??0,finish=finishes.find(f=>f.id===ramp.finishId);const mesh=new THREE.Mesh(new THREE.BoxGeometry(ramp.run,ramp.thickness,ramp.width),new THREE.MeshStandardMaterial({color:finish?.colorHex??0x9bada8,roughness:.78}));mesh.position.set(ramp.run/2,ramp.rise/2-ramp.thickness/2,-ramp.width/2);mesh.rotation.z=Math.atan2(ramp.rise,ramp.run);mesh.castShadow=true;mesh.receiveShadow=true;const group=new THREE.Group();group.add(mesh);group.position.set(ramp.position.x,level,-ramp.position.y);group.rotation.y=ramp.rotation;rampGroup.add(group);}
+  }
   function rebuildStairs(){
     if(!stairGroup)return;
     stairGroup.traverse((o:THREE.Object3D)=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach((m:THREE.Material)=>m.dispose());}});
