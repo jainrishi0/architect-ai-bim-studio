@@ -16,8 +16,8 @@ describe('MEP coordination and schedules', () => {
     expect(fp.reduce((sum,p)=>sum+p.x,0)/4).toBeCloseTo(diffuser.position.x);
     expect(fp.reduce((sum,p)=>sum+p.y,0)/4).toBeCloseTo(diffuser.position.y);
     const rotated = mepDeviceFootprint({...diffuser,rotation:Math.PI/2});
-    expect(Math.abs(rotated[1].x-rotated[0].x)).toBeCloseTo(diffuser.depth);
-    expect(Math.abs(rotated[1].y-rotated[0].y)).toBeCloseTo(0);
+    expect(Math.abs(rotated[1].x-rotated[0].x)).toBeCloseTo(0);
+    expect(Math.abs(rotated[1].y-rotated[0].y)).toBeCloseTo(diffuser.width);
   });
   it('builds a centred plan footprint and computes run length', () => {
     expect(mepRunLength(duct)).toBe(4);
