@@ -9,6 +9,7 @@
   import { dimensionLinePoints, measuredDimension } from '$lib/documentation/dimensions';
   import { validateProject } from '$lib/model/validate';
   import { checkFurnitureOverlaps } from '$lib/geometry/coordination';
+  import { detectWallJunctions } from '$lib/geometry/wall-coordination';
   import { migrateProjectData } from '$lib/model/migrations';
   import { gridLabelPosition } from '$lib/geometry/grids';
   import { formatLength } from '$lib/geometry/length-format';
@@ -195,7 +196,8 @@
   $: assemblyTakeoff = buildAssemblyTakeoff({ ...project, walls, openings, wallAssemblies, finishes });
   $: wallSchedule = buildWallSchedule({ ...project, walls, openings, wallAssemblies, finishes });
   $: roomSchedule = buildRoomSchedule({ ...project, rooms, finishes });
-  $: modelIssues = [...validateProject({ ...project, walls, openings, rooms, furniture, finishes }), ...checkFurnitureOverlaps(furniture)];
+  $: wallJunctions = detectWallJunctions(walls);
+  $: modelIssues = [...validateProject({ ...project, walls, openings, rooms, furniture, finishes }), ...checkFurnitureOverlaps(furniture), ...wallJunctions.filter(j=>j.kind==='near-miss').map(j=>({code:'WALL_NEAR_MISS',severity:'warning' as const,elementId:j.wallA,message:'Wall '+j.wallA+' is '+(j.distance*1000).toFixed(0)+' mm from wall '+j.wallB+'; align or intentionally separate the junction.'}))];
   $: modelErrorCount = modelIssues.filter(issue => issue.severity === 'error').length;
   $: modelWarningCount = modelIssues.filter(issue => issue.severity === 'warning').length;
   function exportRoomSchedule() {
