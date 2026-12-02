@@ -69,6 +69,8 @@ export interface FloorSlab {
   id: string;
   name: string;
   polygon: Point2D[];
+  /** Optional polygon voids, e.g. stairwell/open-to-below cut-outs. */
+  holes?: Point2D[][];
   thickness: number;
   levelId: string;
   finishId?: string;
