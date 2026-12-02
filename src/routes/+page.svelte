@@ -22,7 +22,8 @@
   let snap = true;
   let grid = true;
   let zoom = 100;
-  let undoStack: Wall[][] = [];
+  type Snapshot = { walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture: Furniture[] };
+  let undoStack: Snapshot[] = [];
   let hydrated = false;
 
   onMount(() => {
@@ -54,8 +55,26 @@
     const raw = { x: (p.x - 600) / zoom, y: (360 - p.y) / zoom };
     return snap ? snapPoint(raw, 0.25) : raw;
   }
-  function saveUndo() { undoStack = [...undoStack, walls.map(w => ({ ...w, start: { ...w.start }, end: { ...w.end } }))]; }
+  function saveUndo() {
+    undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture)}];
+    if(undoStack.length>80) undoStack=undoStack.slice(-80);
+  }
+  function pointInPolygon(point:Point2D, polygon:Point2D[]):boolean {
+    let inside=false;
+    for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
+      const a=polygon[i],b=polygon[j];
+      if((a.y>point.y)!==(b.y>point.y)&&point.x<(b.x-a.x)*(point.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+    }
+    return inside;
+  }
+  function rotateSelectedFurniture(delta:number){
+    if(!selectedId)return;
+    const item=furniture.find(f=>f.id===selectedId);if(!item)return;
+    saveUndo();furniture=furniture.map(f=>f.id===selectedId?{...f,rotation:f.rotation+delta}:f);project.furniture=furniture;
+    status='Furniture rotated · '+Math.round((furniture.find(f=>f.id===selectedId)!.rotation*180/Math.PI)%360)+'°';
+  }
   function detectRoomBoundaries() {
+    saveUndo();
     const detected = detectRooms(walls, 1);
     rooms = detected.map((r, i) => ({ ...r, name: rooms.find(old => old.id === r.id)?.name ?? ('Room ' + String(i + 1).padStart(2, '0')) }));
     project.rooms = rooms;
@@ -66,6 +85,7 @@
   function onCanvasClick(event: PointerEvent) {
     const point = svgToWorld(eventPoint(event));
     if (tool === 'furniture') {
+      saveUndo();
       const item=createFurniture(furnitureKind,point,project.levels[0].id);
       furniture=[...furniture,item]; project.furniture=furniture;
       status=FURNITURE_CATALOG[furnitureKind].name+' placed · '+item.width.toFixed(2)+' × '+item.depth.toFixed(2)+' m';
@@ -74,6 +94,7 @@
       if (!nearest) { status='Click within 0.5 m of a wall to place an opening'; return; }
       const width=openingKind==='door'?0.9:1.2, height=openingKind==='door'?2.1:1.2, sill=openingKind==='door'?0:0.9;
       if (nearest.len < width+0.15) { status='Selected wall is too short for this opening'; return; }
+      saveUndo();
       openings=[...openings,{id:crypto.randomUUID(),wallId:nearest.w.id,kind:openingKind,offset:Math.max(width/2,Math.min(nearest.len-width/2,nearest.t*nearest.len)),width,height,sill}];
       status=openingKind==='door'?'Door placed · 900 × 2100 mm':'Window placed · 1200 × 1200 mm';
     } else if (tool === 'wall') {
@@ -89,6 +110,8 @@
         status = `Wall added · ${(distance(walls[walls.length - 1].start, walls[walls.length - 1].end)).toFixed(2)} m`;
       }
     } else {
+      const hitFurniture=[...furniture].reverse().find(item=>pointInPolygon(point,furnitureFootprint(item)));
+      if(hitFurniture){selectedId=hitFurniture.id;tool='select';status=FURNITURE_CATALOG[hitFurniture.kind].name+' selected · Q/E rotate · Delete remove';return;}
       const nearest = [...walls].reverse().find(w => {
         const a = worldToSvg(w.start), b = worldToSvg(w.end);
         const p = eventPoint(event);
@@ -102,11 +125,15 @@
   }
   function deleteSelected() {
     if (!selectedId) return;
-    saveUndo(); walls = walls.filter(w => w.id !== selectedId); openings = openings.filter(o => o.wallId !== selectedId); selectedId = null; status = 'Selected wall deleted';
+    saveUndo();
+    const deletingWall=walls.some(w=>w.id===selectedId);
+    walls=walls.filter(w=>w.id!==selectedId);if(deletingWall)openings=openings.filter(o=>o.wallId!==selectedId);
+    furniture=furniture.filter(item=>item.id!==selectedId);project.furniture=furniture;selectedId=null;status='Selected model element deleted';
   }
   function undo() {
     if (!undoStack.length) return;
-    walls = undoStack[undoStack.length - 1]; undoStack = undoStack.slice(0, -1); selectedId = null; status = 'Undo complete';
+    const previous=undoStack[undoStack.length-1];undoStack=undoStack.slice(0,-1);
+    walls=previous.walls;openings=previous.openings;rooms=previous.rooms;furniture=previous.furniture;project.rooms=rooms;project.furniture=furniture;selectedId=null;status='Undo complete';
   }
   function newProject() {
     project = createEmptyProject('Untitled interior'); saveUndo(); walls = []; openings = []; rooms = []; furniture = []; project.rooms = []; project.furniture = []; firstPoint = null; selectedId = null; status = 'New project created';
@@ -123,6 +150,8 @@
     if (event.key.toLowerCase() === 'o') { tool='opening'; firstPoint=null; status='Click a wall to place opening'; }
     if (event.key.toLowerCase() === 'r') { detectRoomBoundaries(); }
     if (event.key.toLowerCase() === 'f') { tool='furniture'; firstPoint=null; status='Choose furniture preset, then click to place'; }
+    if(event.key.toLowerCase()==='q')rotateSelectedFurniture(-Math.PI/12);
+    if(event.key.toLowerCase()==='e')rotateSelectedFurniture(Math.PI/12);
     if (event.key.toLowerCase() === 'v') { tool = 'select'; firstPoint = null; status = 'Select tool active'; }
     if (event.key === 'Escape') { firstPoint = null; status = 'Wall command cancelled'; }
     if (event.key === 'Delete' || event.key === 'Backspace') deleteSelected();
@@ -224,8 +253,11 @@
       </section>
       <div class="statusbar"><span class="status-light"></span><span>{status}</span><span class="status-right">WALLS <b>{walls.length}</b> <span class="sep">|</span> FURNITURE <b>{furniture.length}</b> <span class="sep">|</span> SELECTED <b>{selectedId ? '1' : '0'}</b></span></div>
       <section class="bottom-panel">
-        <div class="properties-head"><span>PROPERTIES <i>/</i> {selectedId ? 'WALL' : 'PROJECT'}</span>{#if selectedId}<button class="delete" onclick={deleteSelected}>Delete element ×</button>{/if}</div>
-        {#if selectedId && walls.find(w => w.id === selectedId)}
+        <div class="properties-head"><span>PROPERTIES <i>/</i> {selectedId ? (furniture.some(item=>item.id===selectedId)?'FURNITURE':'WALL') : 'PROJECT'}</span>{#if selectedId}<button class="delete" onclick={deleteSelected}>Delete element ×</button>{/if}</div>
+        {#if selectedId && furniture.find(item=>item.id===selectedId)}
+          {@const item=furniture.find(f=>f.id===selectedId)!}
+          <div class="properties-grid"><div><small>Width</small><b>{item.width.toFixed(3)} m</b></div><div><small>Depth</small><b>{item.depth.toFixed(3)} m</b></div><div><small>Height</small><b>{item.height.toFixed(2)} m</b></div><div><small>Rotation</small><b>{Math.round(item.rotation*180/Math.PI)}° · Q/E</b></div></div>
+        {:else if selectedId && walls.find(w => w.id === selectedId)}
           {@const selected = walls.find(w => w.id === selectedId)!}
           <div class="properties-grid"><div><small>Length</small><b>{wallLength.toFixed(3)} m</b></div><div><small>Thickness</small><b>{(selected.thickness*1000).toFixed(0)} mm</b></div><div><small>Height</small><b>{selected.height.toFixed(2)} m</b></div><div><small>Element ID</small><b class="id">{selected.id.slice(0,8).toUpperCase()}</b></div></div>
         {:else}
