@@ -37,6 +37,9 @@
   import { railingScheduleCsv } from '$lib/geometry/railing-schedule';
   import { roofScheduleCsv } from '$lib/geometry/roof-schedule';
   import { columnScheduleCsv } from '$lib/geometry/column-schedule';
+  import { buildCabinetAssembly, cabinetSpecFromFurniture } from '$lib/geometry/cabinetry';
+  import { generateCeilingLightLayout } from '$lib/geometry/lighting';
+  import { evaluateProjectAccessibility, checkTurningSpace, type AccessibilityRuleSet } from '$lib/geometry/accessibility';
   import { parseProjectJson, serializeProjectJson } from '$lib/model/project-io';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
@@ -68,6 +71,10 @@
   let layerThicknessDraft = 0.012;
   let layerFunctionDraft: ConstructionLayer['function'] = 'finish';
   let furnitureKind: FurnitureKind = 'sofa';
+  let rcpTargetLux = 300;
+  let rcpFixtureLumens = 1600;
+  let accessibilityRules: AccessibilityRuleSet = { minimumDoorClearWidth: 0.9, minimumRouteClearWidth: 1.2, minimumTreadDepth: 0.28, maximumRiserHeight: 0.18, maximumRampSlope: 1/12, maximumRampRiseBetweenLandings: 0.75, turningCircleDiameter: 1.5 };
+  let turningSpaceResult: string | null = null;
   let openingKind: 'door' | 'window' = 'door';
   let selectedId: string | null = null;
   let firstPoint: Point2D | null = null;
@@ -233,7 +240,8 @@
   $: roomSchedule = buildRoomSchedule({ ...project, rooms, finishes });
   $: slabSchedule = slabs.map(slab=>({slab,area:slabNetArea(slab),volume:slabVolume(slab)}));
   $: wallJunctions = detectWallJunctions(walls);
-  $: modelIssues = [...validateProject({ ...project, walls, openings, rooms, furniture, finishes }), ...checkFurnitureOverlaps(furniture), ...checkFurnitureClearances(furniture,0.9), ...wallJunctions.filter(j=>j.kind==='near-miss').map(j=>({code:'WALL_NEAR_MISS',severity:'warning' as const,elementId:j.wallA,message:'Wall '+j.wallA+' is '+(j.distance*1000).toFixed(0)+' mm from wall '+j.wallB+'; align or intentionally separate the junction.'}))];
+  $: accessibilityIssues = evaluateProjectAccessibility({ ...project, walls, openings, rooms, furniture, finishes, stairs, ramps }, accessibilityRules);
+  $: modelIssues = [...validateProject({ ...project, walls, openings, rooms, furniture, finishes }), ...accessibilityIssues, ...checkFurnitureOverlaps(furniture), ...checkFurnitureClearances(furniture,0.9), ...wallJunctions.filter(j=>j.kind==='near-miss').map(j=>({code:'WALL_NEAR_MISS',severity:'warning' as const,elementId:j.wallA,message:'Wall '+j.wallA+' is '+(j.distance*1000).toFixed(0)+' mm from wall '+j.wallB+'; align or intentionally separate the junction.'}))];
   $: modelErrorCount = modelIssues.filter(issue => issue.severity === 'error').length;
   $: modelWarningCount = modelIssues.filter(issue => issue.severity === 'warning').length;
   function exportSlabSchedule() {
@@ -269,6 +277,44 @@
     const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-assembly-takeoff.csv';a.click();URL.revokeObjectURL(url);status='Layered assembly takeoff exported';
   }
   function inspectIssue(elementId?: string) { if (!elementId) return; selectedId = elementId; tool = 'select'; status = 'Issue element selected · inspect properties and correct the model'; }
+  function downloadCsv(filename: string, rows: (string|number)[][]) {
+    const csv=rows.map(row=>row.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(',')).join('\\n');
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);
+  }
+  function exportCabinetCutList(item: Furniture) {
+    try {
+      const assembly=buildCabinetAssembly(cabinetSpecFromFurniture(item));
+      const rows:(string|number)[][]=[['Record','Part / Hardware','Category / Kind','Material role','X m','Y m','Z m','Width m','Depth m','Height m','Face area m2','Quantity','Notes']];
+      for(const part of assembly.parts)rows.push(['PART',part.name,part.category,part.materialRole,part.x.toFixed(3),part.y.toFixed(3),part.z.toFixed(3),part.width.toFixed(3),part.depth.toFixed(3),part.height.toFixed(3),part.faceArea.toFixed(3),'','']);
+      for(const hardware of assembly.hardware)rows.push(['HARDWARE',hardware.kind,'','', '', '', '', '', '', '', '',hardware.quantity,hardware.note]);
+      rows.push(['SUMMARY','Carcass/interior surface','','','','','','','','',assembly.carcassFaceArea.toFixed(3),'','']);
+      rows.push(['SUMMARY','Front face area','','','','','','','','',assembly.frontFaceArea.toFixed(3),'','']);
+      rows.push(['SUMMARY','Panel volume','','','','','','','','',assembly.totalPanelVolume.toFixed(4),'','']);
+      downloadCsv('architect-ai-cabinet-'+item.id.slice(0,8)+'-cut-list.csv',rows);
+      status='Cabinet cut list exported · '+assembly.parts.length+' panels · '+assembly.hardware.reduce((sum,item)=>sum+item.quantity,0)+' hardware units';
+    } catch(error) { status='Cabinet schedule unavailable · '+(error instanceof Error?error.message:'invalid cabinet parameters'); }
+  }
+  function exportRoomCeilingLayout(room: Room) {
+    try {
+      const level=project.levels.find(item=>item.id===room.levelId);
+      const result=generateCeilingLightLayout({roomId:room.id,roomPolygon:room.polygon,targetLux:rcpTargetLux,fixtureLumens:rcpFixtureLumens,
+        utilizationFactor:.6,maintenanceFactor:.8,fixtureWidth:.15,fixtureDepth:.15,ceilingElevation:(level?.elevation??0)+(level?.height??3),wallOffset:.25,
+        obstacles:furniture.filter(item=>item.levelId===room.levelId).map(item=>({id:item.id,polygon:furnitureFootprint({...item,parameters:item.parameters??{}})}))});
+      const rows:(string|number)[][]=[['Record','Room','Target lux','Fixture lumens','Required fixtures','Placed fixtures','Unplaced','Utilization factor','Maintenance factor'],
+        ['DESIGN BASIS',room.name,rcpTargetLux,rcpFixtureLumens,result.calculation.requiredFixtures,result.fixtures.length,result.unplacedFixtures,.6,.8],
+        ['FIXTURE','Fixture ID','X m','Y m','Width m','Depth m','Elevation m']];
+      for(const fixture of result.fixtures)rows.push(['LIGHT',fixture.id,fixture.position.x.toFixed(3),fixture.position.y.toFixed(3),fixture.width,fixture.depth,fixture.elevation]);
+      downloadCsv('architect-ai-'+room.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-reflected-ceiling.csv',rows);
+      status=result.unplacedFixtures?'RCP layout exported · '+result.unplacedFixtures+' fixture(s) could not be placed':'Preliminary reflected-ceiling layout exported · '+result.fixtures.length+' fixtures';
+    } catch(error) { status='RCP layout unavailable · '+(error instanceof Error?error.message:'invalid room/lighting inputs'); }
+  }
+  function checkSelectedRoomTurningSpace(room: Room) {
+    const center=room.polygon.reduce((sum,point)=>({x:sum.x+point.x/room.polygon.length,y:sum.y+point.y/room.polygon.length}),{x:0,y:0});
+    const obstacles=furniture.filter(item=>item.levelId===room.levelId).map(item=>({id:item.id,polygon:furnitureFootprint({...item,parameters:item.parameters??{}})}));
+    const result=checkTurningSpace(center,room.polygon,obstacles,accessibilityRules.turningCircleDiameter);
+    turningSpaceResult=result.fits?'A '+accessibilityRules.turningCircleDiameter.toFixed(2)+' m turning circle fits at the room vertex-average centre.':'Turning circle does not fit at the room vertex-average centre; test another clear location.';
+    status='Turning-space check completed · advisory, model centre only';
+  }
   function detectRoomBoundaries() {
     saveUndo();
     const detected = detectRooms(walls.filter(w=>w.levelId===activeLevelId), 1);
