@@ -27,7 +27,14 @@ function tangentAt(path:Point2D[],distance:number):{point:Point2D;tangent:Point2
 function offsetBoundary(path:Point2D[],distance:number):Point2D[]{
   const half=distance/2,result:Point2D[]=[];
   for(let i=0;i<path.length;i++){
-    const previous=path[Math.max(0,i-1)],next=path[Math.min(path.length-1,i+1)];
+    if(i===0||i===path.length-1){
+      const next=i===0?path[1]:path[i],previous=i===0?path[0]:path[i-1];
+      const tangent=normalize({x:next.x-previous.x,y:next.y-previous.y});
+      const normal={x:-tangent.y,y:tangent.x};
+      result.push(add(path[i],scale(normal,half)));
+      continue;
+    }
+    const previous=path[i-1],next=path[i+1];
     const incoming=normalize({x:path[i].x-previous.x,y:path[i].y-previous.y});
     const outgoing=normalize({x:next.x-path[i].x,y:next.y-path[i].y});
     let normal={x:-(incoming.y+outgoing.y),y:incoming.x+outgoing.x};
