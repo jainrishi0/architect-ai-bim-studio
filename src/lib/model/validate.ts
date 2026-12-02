@@ -59,6 +59,13 @@ export function validateProject(project: Project): ModelIssue[] {
     if (!levelIds.has(slab.levelId)) issues.push({code:'MISSING_LEVEL',severity:'error',elementId:slab.id,message:'Slab references a level that does not exist.'});
     if (slab.finishId&&!project.finishes.some(finish=>finish.id===slab.finishId)) issues.push({code:'UNKNOWN_SLAB_FINISH',severity:'warning',elementId:slab.id,message:'Slab finish is missing from the material library.'});
   });
+  project.railings?.forEach(railing=>{
+    register(railing.id,'Railing');
+    if(!levelIds.has(railing.levelId))issues.push({code:'MISSING_LEVEL',severity:'error',elementId:railing.id,message:'Railing references a level that does not exist.'});
+    const length=Math.hypot(railing.end.x-railing.start.x,railing.end.y-railing.start.y);
+    if(![railing.start.x,railing.start.y,railing.end.x,railing.end.y,railing.height,railing.profileWidth,railing.postSpacing,railing.baseOffset,length].every(Number.isFinite)||length<=1e-6||railing.height<=0||railing.profileWidth<=0||railing.postSpacing<=0)issues.push({code:'INVALID_RAILING_GEOMETRY',severity:'error',elementId:railing.id,message:'Railing span, height, profile and post spacing must be positive and finite.'});
+    if(railing.finishId&&!project.finishes.some(f=>f.id===railing.finishId))issues.push({code:'UNKNOWN_RAILING_FINISH',severity:'warning',elementId:railing.id,message:'Railing finish is missing from the material library.'});
+  });
   project.ramps?.forEach(ramp=>{
     register(ramp.id,'Ramp');
     if(!levelIds.has(ramp.levelId))issues.push({code:'MISSING_LEVEL',severity:'error',elementId:ramp.id,message:'Ramp references a level that does not exist.'});
