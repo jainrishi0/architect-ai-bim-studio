@@ -5,6 +5,7 @@ import { furnitureFootprint } from '../geometry/furniture';
 import { columnFootprint } from '../geometry/columns';
 import { beamFootprint } from '../geometry/beams';
 import { stairFootprint } from '../geometry/stairs';
+import { rampFootprint } from '../geometry/ramps';
 
 const escapeXml=(v:unknown)=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 
@@ -19,6 +20,7 @@ export function generatePlanSvg(project:Project):string {
   (project.columns??[]).forEach(c=>points.push(...columnFootprint(c)));
   (project.beams??[]).forEach(b=>points.push(...beamFootprint(b)));
   (project.stairs??[]).forEach(st=>points.push(...stairFootprint(st)));
+  (project.ramps??[]).forEach(r=>points.push(...rampFootprint(r)));
   const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
   const minX=points.length?Math.min(...xs):-2,maxX=points.length?Math.max(...xs):2;
   const minY=points.length?Math.min(...ys):-2,maxY=points.length?Math.max(...ys):2;
@@ -42,6 +44,7 @@ export function generatePlanSvg(project:Project):string {
   for(const item of project.furniture)out.push('<polygon points="'+furnitureFootprint({...item,parameters:item.parameters??{}}).map(xy).join(' ')+'" fill="#d6cdbf" fill-opacity=".65" stroke="#776957" stroke-width=".012"/>');
   for(const column of project.columns??[])out.push('<polygon points="'+columnFootprint(column).map(xy).join(' ')+'" fill="#8d8e92" stroke="#303036" stroke-width=".025"/>');
   for(const beam of project.beams??[])out.push('<polygon points="'+beamFootprint(beam).map(xy).join(' ')+'" fill="#a8a9ad" stroke="#55565c" stroke-width=".02"/>');
+  for(const ramp of project.ramps??[])out.push('<polygon points="'+rampFootprint(ramp).map(xy).join(' ')+'" fill="#7d9f9b" fill-opacity=".55" stroke="#4f6f6a" stroke-width=".02"/>');
   for(const stair of project.stairs??[]){const fp=stairFootprint(stair);out.push('<polygon points="'+fp.map(xy).join(' ')+'" fill="#b7b2a8" fill-opacity=".55" stroke="#77736a" stroke-width=".02"/>');for(let i=0;i<stair.risers;i++){const t=i/stair.risers,c=Math.cos(stair.rotation),sn=Math.sin(stair.rotation),a={x:stair.position.x+stair.run*t*c,y:stair.position.y+stair.run*t*sn},b={x:a.x-stair.width*sn,y:a.y+stair.width*c};out.push('<line x1="'+X(a.x)+'" y1="'+Y(a.y)+'" x2="'+X(b.x)+'" y2="'+Y(b.y)+'" stroke="#77736a" stroke-width=".012"/>');}}
   for(const dim of project.dimensions??[]){const length=distance(dim.start,dim.end).toFixed(dim.precision??2);out.push('<line x1="'+X(dim.start.x)+'" y1="'+Y(dim.start.y)+'" x2="'+X(dim.end.x)+'" y2="'+Y(dim.end.y)+'" stroke="#426d82" stroke-width=".008"/><text x="'+((X(dim.start.x)+X(dim.end.x))/2)+'" y="'+((Y(dim.start.y)+Y(dim.end.y))/2-.04)+'" text-anchor="middle" font-size=".10" fill="#426d82">'+escapeXml(dim.prefix??'')+escapeXml(formatLength(distance(dim.start,dim.end),project.units,dim.precision??2))+escapeXml(dim.suffix??'')+'</text>');}
   for(const room of project.rooms){const center=room.polygon.reduce((a,p)=>({x:a.x+p.x/room.polygon.length,y:a.y+p.y/room.polygon.length}),{x:0,y:0});out.push('<text x="'+X(center.x)+'" y="'+Y(center.y)+'" text-anchor="middle" font-size=".14" fill="#333">'+escapeXml(room.name)+' - '+room.area.toFixed(2)+' m2</text>');}
