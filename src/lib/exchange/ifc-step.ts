@@ -25,7 +25,7 @@ export function buildIfcExchangeDraft(project: Project): IfcExchangeDraft {
 }
 
 /** IFC STEP string literal escaping (apostrophes doubled; control characters removed). */
-function stepString(value:string):string { return "'" + value.replace(/[\\x00-\\x1f\\x7f]/g,' ').replace(/'/g,"''") + "'"; }
+function stepString(value:string):string { return "'" + value.replace(/[\u0000-\u001F\u007F]/g,' ').replace(/'/g,"''") + "'"; }
 function stepGuid(value:string,index:number):string {
   // IFC GlobalId is a 22-character base-64 value. Stable hashing supports native IDs
   // that are not UUIDs too; two independent 64-bit lanes reduce accidental collisions.
