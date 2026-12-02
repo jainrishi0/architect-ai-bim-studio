@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { createEmptyProject, type Point2D, type Wall, type Opening, type Room, type Furniture, type FurnitureKind, type MaterialFinish } from '$lib/model/types';
+  import { createEmptyProject, type Point2D, type Wall, type Opening, type Room, type Furniture, type FurnitureKind, type MaterialFinish, type WallAssembly, type ConstructionLayer } from '$lib/model/types';
   import { detectRooms } from '$lib/geometry/rooms';
   import { createFurniture, furnitureFootprint, FURNITURE_CATALOG } from '$lib/geometry/furniture';
   import { buildWallFinishTakeoff } from '$lib/geometry/finishes';
@@ -21,6 +21,12 @@
   let furniture: Furniture[] = [];
   let finishes: MaterialFinish[] = [];
   let dimensions = project.dimensions ?? [];
+  let wallAssemblies: WallAssembly[] = project.wallAssemblies ?? [];
+  let assemblyNameDraft = '';
+  let layerNameDraft = 'Board finish';
+  let layerMaterialDraft = 'Material';
+  let layerThicknessDraft = 0.012;
+  let layerFunctionDraft: ConstructionLayer['function'] = 'finish';
   let furnitureKind: FurnitureKind = 'sofa';
   let openingKind: 'door' | 'window' = 'door';
   let selectedId: string | null = null;
@@ -29,7 +35,7 @@
   let snap = true;
   let grid = true;
   let zoom = 100;
-  type Snapshot = { walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture: Furniture[]; finishes: MaterialFinish[]; dimensions: typeof dimensions };
+  type Snapshot = { walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture: Furniture[]; finishes: MaterialFinish[]; dimensions: typeof dimensions; wallAssemblies: WallAssembly[] };
   let undoStack: Snapshot[] = [];
   let hydrated = false;
 
@@ -39,7 +45,7 @@
       if (saved) {
         const data = migrateProjectData(JSON.parse(saved));
         if (data) {
-          project = data; dimensions = data.dimensions ?? []; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; furniture = Array.isArray(data.furniture) ? data.furniture : []; finishes = Array.isArray(data.finishes) ? data.finishes : []; project.rooms = rooms; project.furniture = furniture; project.finishes = finishes; status = 'Project restored · schema-v1 fields normalized';
+          project = data; dimensions = data.dimensions ?? []; wallAssemblies = data.wallAssemblies ?? []; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; furniture = Array.isArray(data.furniture) ? data.furniture : []; finishes = Array.isArray(data.finishes) ? data.finishes : []; project.rooms = rooms; project.furniture = furniture; project.finishes = finishes; status = 'Project restored · schema-v1 fields normalized';
         } else { status = 'Saved project format is unsupported or malformed'; }
       }
     } catch { status = 'Autosave could not be read; starting a fresh project'; }
@@ -63,7 +69,7 @@
     return snap ? snapPoint(raw, 0.25) : raw;
   }
   function saveUndo() {
-    undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture),finishes:structuredClone(finishes),dimensions:structuredClone(dimensions)}];
+    undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture),finishes:structuredClone(finishes),dimensions:structuredClone(dimensions),wallAssemblies:structuredClone(wallAssemblies)}];
     if(undoStack.length>80) undoStack=undoStack.slice(-80);
   }
   function pointInPolygon(point:Point2D, polygon:Point2D[]):boolean {
@@ -110,6 +116,22 @@
   function createDefaultWallFinish() {
     saveUndo();const finish: MaterialFinish = { id: crypto.randomUUID(), name: 'Warm mineral paint', category: 'wall', colorHex: '#e5dfd2', finish: 'Matte', unit: 'm²', wastePercent: 8, notes: 'Editable starter finish' };
     finishes = [...finishes, finish]; project.finishes = finishes; status = 'Starter finish added to project library';
+  }
+  function addWallAssembly() {
+    const name=assemblyNameDraft.trim(); if(!name){status='Give the assembly a descriptive name';return;}
+    saveUndo(); const assembly:WallAssembly={id:crypto.randomUUID(),name,category:'wall',description:'Project-defined layered wall build-up',layers:[{id:crypto.randomUUID(),name:'Base layer',material:'Specify material',thickness:0.12,function:'structure'}]};
+    wallAssemblies=[...wallAssemblies,assembly];project.wallAssemblies=wallAssemblies;assemblyNameDraft='';status='Wall assembly created with editable layer';
+  }
+  function addAssemblyLayer(assemblyId:string) {
+    if(!layerNameDraft.trim()||!layerMaterialDraft.trim()||!Number.isFinite(layerThicknessDraft)||layerThicknessDraft<=0){status='Layer name, material and positive thickness are required';return;}
+    saveUndo();wallAssemblies=wallAssemblies.map(a=>a.id===assemblyId?{...a,layers:[...a.layers,{id:crypto.randomUUID(),name:layerNameDraft.trim(),material:layerMaterialDraft.trim(),thickness:layerThicknessDraft,function:layerFunctionDraft}]}:a);project.wallAssemblies=wallAssemblies;status='Construction layer added';
+  }
+  function removeAssemblyLayer(assemblyId:string,layerId:string) {
+    saveUndo();wallAssemblies=wallAssemblies.map(a=>a.id===assemblyId?{...a,layers:a.layers.filter(l=>l.id!==layerId)}:a);project.wallAssemblies=wallAssemblies;status='Construction layer removed';
+  }
+  function assignWallAssembly(assemblyId:string) {
+    if(!selectedId||!walls.some(w=>w.id===selectedId))return;
+    const assembly=wallAssemblies.find(a=>a.id===assemblyId);saveUndo();walls=walls.map(w=>w.id===selectedId?{...w,assemblyId:assembly?.id,thickness:assembly?assembly.layers.reduce((sum,l)=>sum+Math.max(0,l.thickness),0):w.thickness}:w);project.walls=walls;status=assembly?'Assembly assigned · wall thickness reconciled to layer sum':'Wall assembly unassigned';
   }
   function assignWallFinish(finishId: string) {
     if (!selectedId || !walls.some(w => w.id === selectedId)) return;
@@ -191,10 +213,10 @@
   function undo() {
     if (!undoStack.length) return;
     const previous=undoStack[undoStack.length-1];undoStack=undoStack.slice(0,-1);
-    walls=previous.walls;openings=previous.openings;rooms=previous.rooms;furniture=previous.furniture;finishes=previous.finishes;dimensions=previous.dimensions;project.dimensions=dimensions;project.rooms=rooms;project.furniture=furniture;project.finishes=finishes;selectedId=null;status='Undo complete';
+    walls=previous.walls;openings=previous.openings;rooms=previous.rooms;furniture=previous.furniture;finishes=previous.finishes;dimensions=previous.dimensions;wallAssemblies=previous.wallAssemblies;project.wallAssemblies=wallAssemblies;project.dimensions=dimensions;project.rooms=rooms;project.furniture=furniture;project.finishes=finishes;selectedId=null;status='Undo complete';
   }
   function newProject() {
-    saveUndo();project = createEmptyProject('Untitled interior'); walls = []; openings = []; rooms = []; furniture = []; finishes=[]; dimensions=[]; project.dimensions=[]; project.rooms = []; project.furniture = []; project.finishes=[]; firstPoint = null; selectedId = null; status = 'New project created';
+    saveUndo();project = createEmptyProject('Untitled interior'); walls = []; openings = []; rooms = []; furniture = []; finishes=[]; wallAssemblies=[]; project.wallAssemblies=[]; dimensions=[]; project.dimensions=[]; project.rooms = []; project.furniture = []; project.finishes=[]; firstPoint = null; selectedId = null; status = 'New project created';
   }
   function exportProject() {
     const payload = { ...project, walls, openings, rooms, furniture, finishes, dimensions, updatedAt: new Date().toISOString() };
@@ -334,6 +356,7 @@
         {:else if selectedId && walls.find(w => w.id === selectedId)}
           {@const selected = walls.find(w => w.id === selectedId)!}
           <div class="properties-grid"><div><small>Length</small><b>{wallLength.toFixed(3)} m</b></div><div><small>Thickness</small><b>{(selected.thickness*1000).toFixed(0)} mm</b></div><div><small>Height</small><b>{selected.height.toFixed(2)} m</b></div><div><small>Element ID</small><b class="id">{selected.id.slice(0,8).toUpperCase()}</b></div></div>
+          <div class="assembly-assignment"><label>Construction assembly<select value={selected.assemblyId??''} onchange={(event)=>assignWallAssembly(event.currentTarget.value)}><option value="">No assembly · manual thickness</option>{#each wallAssemblies as assembly}<option value={assembly.id}>{assembly.name} · {assembly.layers.reduce((sum,l)=>sum+l.thickness,0).toFixed(3)} m</option>{/each}</select></label>{#if selected.assemblyId && wallAssemblies.find(a=>a.id===selected.assemblyId)}<small>Layer total: {wallAssemblies.find(a=>a.id===selected.assemblyId)!.layers.reduce((sum,l)=>sum+l.thickness,0).toFixed(3)} m</small>{/if}</div>
           <div class="finish-assignment"><label>Wall finish <select value={selected.finishId ?? ''} onchange={(event)=>assignWallFinish(event.currentTarget.value)}><option value="">Unassigned</option>{#each finishes.filter(f=>f.category==='wall') as finish}<option value={finish.id}>{finish.name}</option>{/each}</select></label><button onclick={createDefaultWallFinish}>＋ Add starter finish</button></div>
         {:else}
           <div class="empty-properties">Select a model element to inspect its dimensions and properties. Draw walls with the Wall tool to begin your plan.</div>
@@ -351,6 +374,19 @@
       <div class="tree-row"><span>⌄</span><span class="tree-icon">▧</span><b>Furniture</b><small>{furniture.length}</small></div>
       {#each furniture as item, i (item.id)}<div class="tree-item"><span>—</span>{FURNITURE_CATALOG[item.kind].name}<small>{item.width.toFixed(1)}×{item.depth.toFixed(1)}</small></div>{/each}<div class="tree-row"><span>⌄</span><span class="tree-icon">▦</span><b>Rooms</b><small>{rooms.length}</small></div>
       {#each rooms as room (room.id)}<button class:selected-tree={selectedId===room.id} class="tree-item room-item" onclick={()=>{selectedId=room.id;tool='select';status=room.name+' selected · assign finishes';}}><span>⌁</span>{room.name}<small>{room.area.toFixed(2)} m²</small></button>{/each}</div>
+      <div class="panel-title right-title">WALL ASSEMBLIES <span>{wallAssemblies.length}</span></div>
+      <div class="assembly-library">
+        <div class="assembly-create"><input placeholder="Assembly name · e.g. 150 mm partition" bind:value={assemblyNameDraft}/><button onclick={addWallAssembly}>＋ Create</button></div>
+        {#if wallAssemblies.length===0}<small>Create reusable layered wall build-ups and assign them from wall properties.</small>{/if}
+        {#each wallAssemblies as assembly (assembly.id)}
+          <div class="assembly-card"><div class="assembly-card-head"><b>{assembly.name}</b><small>{assembly.layers.reduce((sum,l)=>sum+Math.max(0,l.thickness),0).toFixed(3)} m total</small></div>
+            {#each assembly.layers as layer (layer.id)}
+              <div class="assembly-layer"><span><b>{layer.name}</b><small>{layer.material} · {layer.function}</small></span><b>{(layer.thickness*1000).toFixed(0)} mm</b><button aria-label="Remove layer" onclick={()=>removeAssemblyLayer(assembly.id,layer.id)}>×</button></div>
+            {/each}
+            <div class="layer-draft"><input aria-label="Layer name" placeholder="Layer name" bind:value={layerNameDraft}/><input aria-label="Material" placeholder="Material" bind:value={layerMaterialDraft}/><input aria-label="Thickness in metres" type="number" min="0.001" step="0.001" bind:value={layerThicknessDraft}/><select aria-label="Layer function" bind:value={layerFunctionDraft}><option value="structure">Structure</option><option value="substrate">Substrate</option><option value="insulation">Insulation</option><option value="membrane">Membrane</option><option value="finish">Finish</option><option value="other">Other</option></select><button onclick={()=>addAssemblyLayer(assembly.id)}>＋ Layer</button></div>
+          </div>
+        {/each}
+      </div>
       <div class="panel-title right-title">MODEL CHECK <span>{modelIssues.length}</span></div>
       <div class="validation-panel">
         <div class="validation-summary"><span class:has-errors={modelErrorCount>0} class:clean={modelErrorCount===0}>{modelErrorCount} errors</span><span>{modelWarningCount} warnings</span><button onclick={()=>status=modelIssues.length?'Model checks refreshed':'Model integrity check passed'}>Refresh</button></div>
@@ -387,6 +423,7 @@
   .finish-assignment{display:flex;align-items:center;gap:12px;margin-top:13px;color:#aeb0b8;font-size:10px}.finish-assignment label{display:flex;align-items:center;gap:8px}.finish-assignment select{background:#202127;color:#d7d7d3;border:1px solid #41424a;padding:6px;border-radius:4px;max-width:220px}.finish-assignment button{background:#28251f;border:1px solid #5b4a32;color:#d6b77f;border-radius:4px;padding:6px 9px;font-size:9px}.finish-list{padding:0 7px;max-height:160px;overflow:auto}.schedule-export,.finish-editor>button{width:100%;margin:7px 0;border:1px solid #5b4a32;background:#29251f;color:#d6b77f;border-radius:4px;padding:7px;font-size:9px}.finish-editor{padding:0 6px;max-height:210px;overflow:auto}.finish-editor input,.finish-editor select{min-width:0;width:100%;background:#202127;border:1px solid #41424a;color:#d5d5d0;padding:5px;border-radius:3px;font-size:9px}.finish-editor>input{margin-bottom:5px}.finish-editor-row{display:flex;gap:5px;margin-bottom:5px}.finish-editor input[type=color]{width:36px;padding:2px}.library-finish{display:flex;align-items:center;gap:7px;padding:6px 0;border-bottom:1px solid #30313a}.library-finish>span{width:14px;height:14px;border:1px solid #5b5c64;border-radius:3px}.library-finish div{min-width:0}.library-finish b{display:block;font-size:9px;color:#bfc0c6}.library-finish small{display:block;font-size:8px;color:#777984;margin-top:3px}.library-finish button{margin-left:auto;background:none;border:0;color:#cf8e7e}.finish-list>small{color:#777984;font-size:9px;line-height:1.5}.finish-row{border-bottom:1px solid #30313a;padding:8px 0}.finish-row b{display:block;color:#c9c9c5;font-size:10px;font-weight:500}.finish-row small{display:block;color:#858791;font-size:9px;margin-top:4px}
   .project-card{padding:13px 11px;background:#22232a;border:1px solid #30313a;border-radius:6px}.project-icon{font-size:17px;color:#c9a66b;margin-bottom:9px}.project-card>b{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis}.project-card>small{display:block;color:#777984;font-size:9px;margin-top:4px}.project-divider{height:1px;background:#383941;margin:14px 0 10px}.project-stat{display:flex;justify-content:space-between;color:#777984;font-size:9px;margin:9px 0}.project-stat b{color:#c5c6cc;font-weight:500}.right-title{margin-top:26px;border-top:1px solid #30313a;padding-top:17px}.tree-row{display:flex;align-items:center;gap:8px;color:#b5b6bd;font-size:10px;padding:8px 4px}.tree-row>b{font-weight:500}.tree-icon{color:#c9a66b}.tree-row small,.tree-item small{margin-left:auto;color:#747680;font-size:9px}.tree-children{padding-left:10px}.tree-item{width:100%;display:flex;align-items:center;gap:8px;padding:7px 6px;border:0;background:transparent;color:#858791;font-size:9px;text-align:left;border-radius:3px}.tree-item.selected-tree{background:#332d22;color:#e0bd80}.muted{color:#656771}.right-footer{position:absolute;bottom:18px;left:13px;right:13px;display:grid;gap:7px}.right-footer button{background:#22232a;border:1px solid #353640;color:#aeb0b8;padding:9px;border-radius:4px;text-align:left;font-size:10px}
   .room-finish-assignment{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.room-finish-assignment label{display:flex;flex-direction:column;gap:5px;color:#aeb0b8;font-size:9px}.room-finish-assignment select{max-width:220px;background:#202127;color:#d7d7d3;border:1px solid #41424a;padding:6px;border-radius:4px}
+  .assembly-assignment{margin:10px 0;padding:9px;background:#202127;border:1px solid #35363e;border-radius:5px}.assembly-assignment label{display:flex;flex-direction:column;gap:5px;color:#aeb0b8;font-size:9px}.assembly-assignment select{background:#17181d;color:#d7d7d3;border:1px solid #41424a;padding:6px;border-radius:4px;max-width:100%}.assembly-assignment small{display:block;color:#c9a66b;margin-top:6px;font-size:9px}.assembly-library{padding:0 6px;max-height:360px;overflow:auto}.assembly-create{display:flex;gap:5px;margin-bottom:8px}.assembly-create input,.layer-draft input,.layer-draft select{min-width:0;width:100%;background:#202127;color:#d5d5d0;border:1px solid #3a3b43;padding:6px;border-radius:3px;font-size:9px}.assembly-create button,.layer-draft button{background:#34352f;color:#d9c39c;border:1px solid #555044;padding:5px 8px;border-radius:3px;font-size:9px;white-space:nowrap}.assembly-card{border:1px solid #34353d;border-radius:5px;margin:8px 0;padding:7px}.assembly-card-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}.assembly-card-head b{font-size:10px;color:#deded8}.assembly-card-head small{font-size:9px;color:#c9a66b}.assembly-layer{display:flex;align-items:center;gap:6px;padding:5px 0;border-top:1px solid #2f3037}.assembly-layer span{flex:1;min-width:0}.assembly-layer b{font-size:9px;color:#bfc0c6}.assembly-layer small{display:block;font-size:8px;color:#858791;margin-top:2px}.assembly-layer button{background:transparent;border:0;color:#b77c6e;font-size:14px}.layer-draft{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}.layer-draft button{grid-column:span 2}
   .validation-panel{padding:0 6px;max-height:230px;overflow:auto}.validation-summary{display:flex;align-items:center;gap:8px;color:#92949d;font-size:9px;margin-bottom:8px}.validation-summary span{padding:4px 6px;background:#25262c;border-radius:3px}.validation-summary span.has-errors{color:#e5a091;background:#382723}.validation-summary span.clean{color:#9bc4a2}.validation-summary button{margin-left:auto;background:#24252b;border:1px solid #3a3b43;color:#aaa;padding:4px 6px;border-radius:3px;font-size:8px}.validation-clean{color:#9bc4a2;font-size:9px;padding:8px 2px}.validation-issue{width:100%;display:flex;align-items:flex-start;gap:7px;background:transparent;border:0;border-bottom:1px solid #30313a;padding:8px 2px;text-align:left;color:#b8b9c0}.validation-issue>span:nth-child(2){min-width:0}.validation-issue b{display:block;font-size:8px;color:#d4d4d0;font-weight:600}.validation-issue small{display:block;font-size:8px;line-height:1.4;color:#858791;margin-top:3px}.error-dot,.warning-dot{flex:0 0 5px;width:5px;height:5px;border-radius:50%;margin-top:4px;background:#d88e7c}.warning-dot{background:#c9a66b}.validation-issue .issue-id{margin-left:auto;color:#c9a66b;white-space:nowrap}.issue-overflow{display:block;color:#777984;padding:7px;font-size:8px}
   @media(max-width:1050px){.layout{grid-template-columns:180px minmax(0,1fr)}.right{display:none}.bar{gap:15px}.project-name{padding-left:15px}}
   @media(max-width:680px){.layout{grid-template-columns:54px minmax(0,1fr)}.left{padding:14px 5px}.panel-title,.tool small,.tool kbd,.setting,.level,.side-bottom{display:none}.tool{justify-content:center;padding:10px 2px}.tool>span:nth-child(2){display:none}.tool-icon{font-size:19px}.settings-title{display:block;font-size:0;padding:0;margin:12px 0;border:0}.bar{padding:0 10px}.brand{min-width:auto}.brand>span:nth-child(2),.project-name small{display:none}.project-name{padding-left:8px}.project-name input{width:95px}.head-actions .quiet{display:none}.drawing{margin:6px}.bottom-panel{height:115px;padding:10px}.properties-grid{grid-template-columns:repeat(2,1fr);margin-top:10px}.empty-properties{line-height:1.4}.status-right{display:none}}
