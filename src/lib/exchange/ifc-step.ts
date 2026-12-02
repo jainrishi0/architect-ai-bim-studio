@@ -1,6 +1,6 @@
 import type { Project, BIMProperty } from '../model/types';
 
-export type IfcEntityType = 'IfcBuildingStorey' | 'IfcWall' | 'IfcDoor' | 'IfcWindow' | 'IfcSpace' | 'IfcFurnishingElement';
+export type IfcEntityType = 'IfcBuildingStorey' | 'IfcWall' | 'IfcDoor' | 'IfcWindow' | 'IfcSpace' | 'IfcFurnishingElement' | 'IfcColumn';
 export interface IfcPropertySetDraft { name: string; properties: BIMProperty[]; }
 export interface IfcEntityDraft {
   globalId: string; entityType: IfcEntityType; name: string; sourceId: string;
@@ -21,6 +21,7 @@ export function buildIfcExchangeDraft(project: Project): IfcExchangeDraft {
   project.openings.forEach(o=>{const type=o.kind==='door'?'IfcDoor':'IfcWindow';add({globalId:o.id,entityType:type,name:o.id,sourceId:o.id,storeyId:project.walls.find(w=>w.id===o.wallId)?.levelId,propertySets:[{name:o.kind==='door'?'Pset_DoorCommon':'Pset_WindowCommon',properties:[{name:'Width',value:o.width,unit:'project length'},{name:'Height',value:o.height,unit:'project length'},{name:'SillHeight',value:o.sill,unit:'project length'}]}]});if(project.walls.some(w=>w.id===o.wallId))relationships.push({type:'IfcRelVoidsElement',relatingId:o.wallId,relatedId:o.id});else warnings.push(`Opening "${o.id}" has a missing host wall.`);});
   project.rooms.forEach(r=>add({globalId:r.id,entityType:'IfcSpace',name:r.name,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_SpaceCommon',properties:[{name:'GrossFloorArea',value:r.area,unit:'project area'},...(r.properties??[])]}]}));
   project.furniture.forEach(f=>add({globalId:f.id,entityType:'IfcFurnishingElement',name:f.kind,sourceId:f.id,storeyId:f.levelId,propertySets:[{name:'Pset_Furniture',properties:[{name:'OverallWidth',value:f.width},{name:'OverallDepth',value:f.depth},{name:'OverallHeight',value:f.height}]}]}));
+  project.columns?.forEach(c=>add({globalId:c.id,entityType:'IfcColumn',name:c.id,sourceId:c.id,storeyId:c.levelId,propertySets:[{name:'Pset_ColumnCommon',properties:[{name:'Shape',value:c.shape},{name:'Width',value:c.width},{name:'Depth',value:c.depth},{name:'Height',value:c.height}]}]}));
   return {format:'IFC4-DRAFT-MAPPING',projectId:project.id,projectName:project.name,storeys,elements,relationships,warnings};
 }
 
