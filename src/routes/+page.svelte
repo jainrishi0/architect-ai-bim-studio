@@ -17,6 +17,7 @@
   import { buildAssemblyTakeoff } from '$lib/geometry/assembly-takeoff';
   import { buildWallSchedule } from '$lib/geometry/wall-schedule';
   import { buildRoomSchedule } from '$lib/geometry/room-schedule';
+  import { polygonArea, slabVolume } from '$lib/geometry/slabs';
   import { generatePlanSvg } from '$lib/documentation/plan-svg';
   import { generateWallElevationSvg } from '$lib/documentation/wall-elevation-svg';
   import { generatePlanSheetSvg } from '$lib/documentation/plan-sheet-svg';
@@ -206,10 +207,16 @@
   $: assemblyTakeoff = buildAssemblyTakeoff({ ...project, walls, openings, wallAssemblies, finishes });
   $: wallSchedule = buildWallSchedule({ ...project, walls, openings, wallAssemblies, finishes });
   $: roomSchedule = buildRoomSchedule({ ...project, rooms, finishes });
+  $: slabSchedule = slabs.map(slab=>({slab,area:polygonArea(slab.polygon),volume:slabVolume(slab)}));
   $: wallJunctions = detectWallJunctions(walls);
   $: modelIssues = [...validateProject({ ...project, walls, openings, rooms, furniture, finishes }), ...checkFurnitureOverlaps(furniture), ...wallJunctions.filter(j=>j.kind==='near-miss').map(j=>({code:'WALL_NEAR_MISS',severity:'warning' as const,elementId:j.wallA,message:'Wall '+j.wallA+' is '+(j.distance*1000).toFixed(0)+' mm from wall '+j.wallB+'; align or intentionally separate the junction.'}))];
   $: modelErrorCount = modelIssues.filter(issue => issue.severity === 'error').length;
   $: modelWarningCount = modelIssues.filter(issue => issue.severity === 'warning').length;
+  function exportSlabSchedule() {
+    const rows=[['Slab','Level','Area m2','Thickness m','Volume m3','Finish'],...slabSchedule.map(r=>[r.slab.name,project.levels.find(l=>l.id===r.slab.levelId)?.name??'',r.area.toFixed(2),r.slab.thickness.toFixed(3),r.volume.toFixed(3),finishes.find(f=>f.id===r.slab.finishId)?.name??'Unassigned'])];
+    const csv=rows.map(row=>row.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(',')).join('\n');
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-slab-schedule.csv';a.click();URL.revokeObjectURL(url);status='Slab quantity schedule exported';
+  }
   function exportRoomSchedule() {
     const rows=[['Room','Level','Area m2','Perimeter m','Floor finish','Ceiling finish'],...roomSchedule.map(r=>[r.name,r.level,r.area.toFixed(2),r.perimeter.toFixed(2),r.floorFinish,r.ceilingFinish])];
     const csv=rows.map(row=>row.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(',')).join('\n');
@@ -489,6 +496,7 @@
           </div>
         {/each}
       </div>
+      <div class="panel-title right-title">SLAB QUANTITIES <span>{slabSchedule.length}</span></div><div class="finish-list">{#if slabSchedule.length===0}<small>Create a floor slab from a detected room boundary to calculate area and volume.</small>{:else}{#each slabSchedule as row (row.slab.id)}<div class="finish-row"><b>{row.slab.name}</b><small>{row.area.toFixed(2)} m² area · {(row.slab.thickness*1000).toFixed(0)} mm thick</small><small>{row.volume.toFixed(3)} m³ volume</small></div>{/each}<button class="schedule-export" onclick={exportSlabSchedule}>Export slab schedule CSV ↗</button>{/if}</div>
       <div class="panel-title right-title">DRAWING SHEETS <span>{project.sheets?.length??0}</span></div><div class="finish-list"><div class="assembly-create"><input aria-label="Sheet name" placeholder="Sheet title" bind:value={sheetDraftName}/><button onclick={createPlanSheet}>＋ A3</button></div>{#if !project.sheets?.length}<small>Create an A3 plan sheet with a title block and a fitted scale.</small>{:else}{#each project.sheets as sheet (sheet.id)}<div class="finish-row"><b>{sheet.number} · {sheet.name}</b><small>{sheet.paper} · requested {sheet.scale}</small><button class="schedule-export" onclick={()=>exportPlanSheet(sheet.id)}>Export sheet SVG ↗</button></div>{/each}{/if}</div>
       <div class="panel-title right-title">ROOM SCHEDULE <span>{roomSchedule.length}</span></div><div class="finish-list">{#if roomSchedule.length===0}<small>Detect enclosed rooms to produce a room schedule.</small>{:else}{#each roomSchedule as row (row.roomId)}<div class="finish-row"><b>{row.name} · {row.level}</b><small>{row.area.toFixed(2)} m² area · {row.perimeter.toFixed(2)} m perimeter</small><small>Floor: {row.floorFinish} · Ceiling: {row.ceilingFinish}</small></div>{/each}<button class="schedule-export" onclick={exportRoomSchedule}>Export room schedule CSV ↗</button>{/if}</div>
       <div class="panel-title right-title">WALL SCHEDULE <span>{wallSchedule.length}</span></div><div class="finish-list">{#if wallSchedule.length===0}<small>Draw walls to create a wall schedule.</small>{:else}{#each wallSchedule as row (row.wallId)}<div class="finish-row"><b>{row.level} · {row.assembly}</b><small>{row.length.toFixed(2)} m long · {row.height.toFixed(2)} m high · {(row.thickness*1000).toFixed(0)} mm</small><small>Gross {row.grossArea.toFixed(2)} m² · openings {row.openingArea.toFixed(2)} m² · net {row.netArea.toFixed(2)} m²</small><small>Finish: {row.finish}</small></div>{/each}<button class="schedule-export" onclick={exportWallSchedule}>Export wall schedule CSV ↗</button>{/if}</div>
