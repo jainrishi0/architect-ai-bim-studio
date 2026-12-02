@@ -51,7 +51,8 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Add dimension and annotation domain types
 - [x] Add pure dimension measurement and offset-line geometry
 - [x] Implement basic persistent aligned dimension placement, witness lines, ticks, and measured labels (style presets, unit-aware formatting, arrowheads, and annotation editing pending)
-- [ ] Implement plan/section/elevation view definitions and cut geometry
+- [x] Add an initial straight-line section SVG generator that projects intersected walls, storey datums, and only openings intersected by the cut (diagrammatic prototype; true solid cut/section regions pending)
+- [ ] Implement complete plan/section/elevation view definitions and cut geometry
 - [x] Add initial model-derived vector floor-plan SVG export (sheet layout, drawing scale and section/elevation generation pending)
 - [x] Add initial A3 plan sheet composition, title block, SVG export and fit-to-sheet scale calculation (multi-view layout, editable title blocks, revisions and print QA pending)
 - [ ] Add detail references, tags, legends, material hatches and line-weight profiles
@@ -72,7 +73,8 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [ ] Add IFC import, mapping review, round-trip tests and interoperability fixtures
 - [ ] Add model-aware AI command schemas with selected context and project constraints
 - [x] Add atomic, validated model transaction API with rollback snapshot and changed-element IDs (AI preview/approval UI and persistent audit history pending)
-- [ ] Add proposed-change preview, confirmation, transaction, undo and audit log
+- [x] Add in-app JSON model-batch preview, validation, explicit confirmation, atomic application and undo integration (no LLM command-generation provider or persistent audit log yet)
+- [ ] Add AI-generated proposed-change preview, confirmation, transaction, undo and persistent audit log
 - [ ] Add deterministic rule checks before AI-generated edits or exports
 
 **Exit criteria:** IFC files pass an independent schema/validator and preserve key geometry, spatial containment, properties, materials, and host relationships through round-trip. AI changes are inspectable and reversible.
@@ -93,7 +95,7 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Model-derived vector plan SVG export
 - [x] Atomic validated model transaction foundation for future AI-generated edits
 
-These are implemented slices, not the full seven workstreams. The drawing system remains short of sections/elevations, sheets and PDF/DXF; the transaction API is not yet connected to an AI command interface; IFC serialization/import, advanced geometry, cabinetry, lighting, clash/clearance rules, and full automated QA remain unfinished.
+These are implemented slices, not the full seven workstreams. The drawing system now has initial plan, wall elevation, A3 plan-sheet, DXF and diagrammatic section exports, but full section solids, multi-view sheets, PDF, line-weight/detail standards and print QA remain unfinished. The transaction API is exposed through a validated JSON batch preview/approval workflow, but no AI provider is connected and audit history is not persistent. IFC remains a semantic prototype; advanced geometry, cabinetry, lighting, circulation/accessibility analysis, import/interoperability and end-to-end QA remain unfinished.
 
 ## Engineering gates across all phases
 
@@ -107,6 +109,6 @@ These are implemented slices, not the full seven workstreams. The drawing system
 
 ## Current implementation status
 
-The repository now includes integrated model validation and furniture overlap warnings; an editable layered wall-assembly library with assignment and thickness reconciliation; room floor/ceiling finish assignment with a procurement CSV schedule; schema-v1 autosave normalization; and a persistent aligned dimension tool with witness lines and labels. Construction assembly, dimension and coordination tests have been added. These workflows are still foundational: no verified local build/test run has been recorded for the latest commits, and several production capabilities remain incomplete.
+The repository now includes integrated model validation and furniture overlap warnings; an editable layered wall-assembly library with assignment and thickness reconciliation; room floor/ceiling finish assignment with a procurement CSV schedule; schema-v1 autosave normalization; and a persistent aligned dimension tool with witness lines and labels. Construction assembly, dimension and coordination tests have been added. These workflows are still foundational: The IFC sanitizer/test commit passed CI. Recent section/UI commits have CI runs failing during npm dependency installation because the registry returned a missing Rollup tarball (HTTP 404); therefore those commits remain pending a clean rerun. Several production capabilities remain incomplete.
 
 These are **domain foundations**, not completed end-user workflows. The assembly editor, advanced architectural geometry, drawing-sheet engine, standards-compliant IFC serializer, full AI transaction layer, and end-to-end QA remain outstanding.
