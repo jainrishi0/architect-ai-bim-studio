@@ -25,7 +25,9 @@ describe('IFC STEP semantic export', () => {
     expect(out).toContain('IFCRAMP(');
     expect(out).toContain('IFCRAILING(');
     expect(out).toContain('IFCROOF(');
+    expect(out).toContain('IFCOPENINGELEMENT(');
     expect(out).toContain('IFCRELVOIDSELEMENT(');
+    expect(out).toContain('IFCRELFILLSELEMENT(');
     expect(out).toContain('Pset_WallCommon');
     expect(out).toContain('FireRating');
     expect(out).toContain('END-ISO-10303-21;');
