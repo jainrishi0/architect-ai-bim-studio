@@ -15,6 +15,9 @@ describe('atomic model transactions',()=>{
     expect(()=>applyModelTransaction(p,[{type:'add-wall',wall:{id:'bad',start:{x:0,y:0},end:{x:0,y:0},thickness:0,height:3,levelId:level}}])).toThrow(ModelTransactionError);
     expect(p.walls).toHaveLength(0);
   });
+  it('rejects unknown commands passed through untyped JSON',()=>{
+    const p=createEmptyProject();expect(()=>applyModelTransaction(p,[{type:'execute-script'} as never])).toThrow(/Unsupported model command/);
+  });
   it('deletes hosted openings together with their wall',()=>{
     const p=createEmptyProject(),level=p.levels[0].id;
     p.walls.push({id:'w',start:{x:0,y:0},end:{x:3,y:0},thickness:.15,height:3,levelId:level});
