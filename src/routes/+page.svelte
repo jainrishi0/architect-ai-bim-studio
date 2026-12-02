@@ -27,6 +27,7 @@
   import { applyModelTransaction, type ModelCommand } from '$lib/model/transactions';
   import { openingScheduleCsv } from '$lib/geometry/opening-schedule';
   import { columnFootprint } from '$lib/geometry/columns';
+  import { columnScheduleCsv } from '$lib/geometry/column-schedule';
   import { parseProjectJson, serializeProjectJson } from '$lib/model/project-io';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
@@ -231,6 +232,9 @@
     const csv=rows.map(row=>row.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(',')).join('\n');
     const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-room-schedule.csv';a.click();URL.revokeObjectURL(url);status='Room schedule exported';
   }
+  function exportColumnSchedule(){
+    const csv=columnScheduleCsv({...project,columns});const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-column-schedule.csv';a.click();URL.revokeObjectURL(url);status='Structural column schedule exported';
+  }
   function exportOpeningSchedule() {
     const csv=openingScheduleCsv({...project,walls,openings});
     const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-door-window-schedule.csv';a.click();URL.revokeObjectURL(url);status='Door/window schedule exported · host and storey linked';
@@ -423,7 +427,7 @@
   <header class="bar">
     <a class="brand" href="/" aria-label="Architect AI BIM Studio"><span class="logo">A<span>.</span></span><span><b>ARCHITECT AI</b><small>BIM STUDIO</small></span></a>
     <div class="project-name"><span class="green"></span><input aria-label="Project name" bind:value={project.name} /><small>LOCAL PROJECT</small></div>
-    <div class="head-actions"><input bind:this={importFileInput} type="file" accept=".json,application/json" onchange={importProjectFile} hidden/><button class="quiet" onclick={triggerProjectImport}>Import JSON ↗</button><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="quiet" onclick={exportPlanDxf}>Plan DXF ↗</button><button class="quiet" onclick={exportSectionSvg}>Section SVG ↗</button><button class="quiet" onclick={exportOpeningSchedule}>Openings CSV ↗</button><button class="quiet" onclick={runValidatedModelBatch}>Model batch ↗</button><button class="quiet" onclick={exportIfc}>IFC4 ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
+    <div class="head-actions"><input bind:this={importFileInput} type="file" accept=".json,application/json" onchange={importProjectFile} hidden/><button class="quiet" onclick={triggerProjectImport}>Import JSON ↗</button><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="quiet" onclick={exportPlanDxf}>Plan DXF ↗</button><button class="quiet" onclick={exportSectionSvg}>Section SVG ↗</button><button class="quiet" onclick={exportOpeningSchedule}>Openings CSV ↗</button><button class="quiet" onclick={exportColumnSchedule}>Columns CSV ↗</button><button class="quiet" onclick={runValidatedModelBatch}>Model batch ↗</button><button class="quiet" onclick={exportIfc}>IFC4 ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
   </header>
 
   <div class="layout">
