@@ -1,4 +1,4 @@
-import type { Project, Wall, Furniture, Opening, Room, FloorSlab } from './types';
+import type { Project, Wall, Furniture, Opening, Room, FloorSlab, Column } from './types';
 import { validateProject, type ModelIssue } from './validate';
 
 export type ModelCommand =
@@ -11,6 +11,9 @@ export type ModelCommand =
   | { type:'add-room'; room:Room }
   | { type:'update-room'; roomId:string; patch:Partial<Pick<Room,'name'|'polygon'|'levelId'|'floorFinishId'|'ceilingFinishId'|'wallFinishId'|'properties'>> }
   | { type:'delete-room'; roomId:string }
+  | { type:'add-column'; column:Column }
+  | { type:'update-column'; columnId:string; patch:Partial<Pick<Column,'position'|'shape'|'width'|'depth'|'height'|'rotation'|'levelId'|'finishId'|'properties'>> }
+  | { type:'delete-column'; columnId:string }
   | { type:'add-slab'; slab:FloorSlab }
   | { type:'update-slab'; slabId:string; patch:Partial<Pick<FloorSlab,'name'|'polygon'|'holes'|'thickness'|'levelId'|'finishId'|'assemblyId'|'properties'>> }
   | { type:'delete-slab'; slabId:string }
@@ -63,6 +66,16 @@ export function applyModelTransaction(project:Project,commands:ModelCommand[]):M
       case 'delete-room':
         if(!draft.rooms.some(r=>r.id===command.roomId))throw new ModelTransactionError('Target room was not found.');
         draft.rooms=draft.rooms.filter(r=>r.id!==command.roomId);changed.add(command.roomId);break;
+      case 'add-column':
+        if((draft.columns??[]).some(c=>c.id===command.column.id))throw new ModelTransactionError('Column ID already exists.');
+        draft.columns=[...(draft.columns??[]),structuredClone(command.column)];changed.add(command.column.id);break;
+      case 'update-column':{
+        const column=draft.columns?.find(c=>c.id===command.columnId);if(!column)throw new ModelTransactionError('Target column was not found.');
+        Object.assign(column,structuredClone(command.patch));changed.add(command.columnId);break;
+      }
+      case 'delete-column':
+        if(!(draft.columns??[]).some(c=>c.id===command.columnId))throw new ModelTransactionError('Target column was not found.');
+        draft.columns=(draft.columns??[]).filter(c=>c.id!==command.columnId);changed.add(command.columnId);break;
       case 'add-slab':
         if((draft.slabs??[]).some(s=>s.id===command.slab.id))throw new ModelTransactionError('Slab ID already exists.');
         draft.slabs=[...(draft.slabs??[]),structuredClone(command.slab)];changed.add(command.slab.id);break;
