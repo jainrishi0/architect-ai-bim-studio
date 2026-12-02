@@ -12,6 +12,13 @@ export interface MaterialFinish {
   unit: 'm²' | 'm' | 'piece';
   coveragePerUnit?: number;
   wastePercent?: number;
+  unitCost?: number;
+  currency?: 'INR' | 'USD' | 'EUR';
+  textureUrl?: string;
+  supplier?: string;
+  leadTimeDays?: number;
+  fireRating?: string;
+  vocRating?: string;
   notes?: string;
 }
 export interface Wall {
