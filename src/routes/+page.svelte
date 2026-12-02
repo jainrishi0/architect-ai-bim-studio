@@ -24,6 +24,7 @@
   import { generatePlanSheetSvg } from '$lib/documentation/plan-sheet-svg';
   import { generateSectionSvg } from '$lib/documentation/section-svg';
   import { exportIfc4Step } from '$lib/exchange/ifc-step';
+  import { applyModelTransaction, type ModelCommand } from '$lib/model/transactions';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
 
@@ -326,6 +327,20 @@
     const step=exportIfc4Step({...project,walls,openings,rooms,furniture,finishes,slabs});
     const blob=new Blob([step],{type:'application/step;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-model.ifc';a.click();URL.revokeObjectURL(url);status='IFC4 STEP semantic exchange exported · review geometry completeness before coordination use';
   }
+  function runValidatedModelBatch() {
+    const raw=prompt('Paste a JSON array of supported model commands. The batch is validated before application.','[]');
+    if(raw===null)return;
+    let commands:ModelCommand[];
+    try { commands=JSON.parse(raw) as ModelCommand[];if(!Array.isArray(commands)||commands.length===0)throw new Error('Expected a non-empty JSON array.'); }
+    catch(error){status='Command JSON invalid · '+(error instanceof Error?error.message:'parse error');return;}
+    try {
+      const base={...project,walls,openings,rooms,furniture,finishes,slabs,dimensions,grids,wallAssemblies};
+      const result=applyModelTransaction(base,commands);
+      if(!confirm('Validated '+result.commandCount+' command(s). Changed: '+result.changedElementIds.join(', ')+'. Apply this transaction?')){status='Validated model batch discarded';return;}
+      saveUndo();project=result.project;walls=result.project.walls;openings=result.project.openings;rooms=result.project.rooms;furniture=result.project.furniture;finishes=result.project.finishes;slabs=result.project.slabs??[];dimensions=result.project.dimensions??[];grids=result.project.grids??[];wallAssemblies=result.project.wallAssemblies??[];
+      status='Validated model transaction applied · '+result.commandCount+' commands · undo available';
+    } catch(error){status='Model batch rejected · '+(error instanceof Error?error.message:'validation failed');}
+  }
   function exportSectionSvg() {
     const raw=prompt('Section cut line in model coordinates (metres): x1,y1;x2,y2','0,0;5,0');
     if(!raw)return;
@@ -382,7 +397,7 @@
   <header class="bar">
     <a class="brand" href="/" aria-label="Architect AI BIM Studio"><span class="logo">A<span>.</span></span><span><b>ARCHITECT AI</b><small>BIM STUDIO</small></span></a>
     <div class="project-name"><span class="green"></span><input aria-label="Project name" bind:value={project.name} /><small>LOCAL PROJECT</small></div>
-    <div class="head-actions"><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="quiet" onclick={exportPlanDxf}>Plan DXF ↗</button><button class="quiet" onclick={exportSectionSvg}>Section SVG ↗</button><button class="quiet" onclick={exportIfc}>IFC4 ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
+    <div class="head-actions"><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="quiet" onclick={exportPlanDxf}>Plan DXF ↗</button><button class="quiet" onclick={exportSectionSvg}>Section SVG ↗</button><button class="quiet" onclick={runValidatedModelBatch}>Model batch ↗</button><button class="quiet" onclick={exportIfc}>IFC4 ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
   </header>
 
   <div class="layout">
