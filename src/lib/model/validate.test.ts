@@ -6,6 +6,7 @@ describe('validateProject', () => {
   it('accepts a newly created empty project', () => {
     expect(validateProject(createEmptyProject())).toEqual([]);
   });
+  it('flags ramp slopes beyond the 1:12 design target',()=>{const p=createEmptyProject();p.ramps=[{id:'R1',position:{x:0,y:0},width:1.2,run:2,rise:.3,thickness:.15,rotation:0,levelId:p.levels[0].id}];expect(validateProject(p).map(i=>i.code)).toContain('RAMP_SLOPE_EXCEEDS_1_12');});
   it('validates stair dimensions and riser count',()=>{const p=createEmptyProject();p.stairs=[{id:'ST1',position:{x:0,y:0},width:1.2,run:3,rise:2.8,risers:0,rotation:0,levelId:p.levels[0].id}];expect(validateProject(p).map(i=>i.code)).toContain('INVALID_STAIR_GEOMETRY');});
   it('validates structural beam spans and level association',()=>{const p=createEmptyProject();p.beams=[{id:'B1',start:{x:0,y:0},end:{x:0,y:0},width:.2,depth:.3,levelId:'missing',elevationOffset:2.8}];const codes=validateProject(p).map(i=>i.code);expect(codes).toContain('INVALID_BEAM_GEOMETRY');expect(codes).toContain('MISSING_LEVEL');});
   it('validates typed columns and their storey association',()=>{
