@@ -14,7 +14,8 @@ Supported commands: add-wall, update-wall, delete-wall, add-opening, update-open
 add-room, update-room, delete-room, add-roof, update-roof, delete-roof, add-railing, update-railing,
 delete-railing, add-ramp, update-ramp, delete-ramp, add-stair, update-stair, delete-stair,
 add-beam, update-beam, delete-beam, add-column, update-column, delete-column, add-slab, update-slab,
-delete-slab, add-furniture, update-furniture, delete-furniture, assign-wall-assembly, assign-room-finish.
+delete-slab, add-furniture, update-furniture, delete-furniture, add-mep-device, update-mep-device, delete-mep-device,
+add-mep-run, update-mep-run, delete-mep-run, assign-wall-assembly, assign-room-finish.
 Use metres for all lengths and radians for rotation. Preserve existing IDs for updates and deletions.
 For additions, generate unique IDs not present in the supplied project snapshot.
 Never invent a room, wall, opening, finish, level, assembly or element ID for a reference.
@@ -26,7 +27,8 @@ function isProjectSnapshot(value: unknown): value is Project {
   const record = value as Record<string, unknown>;
   return typeof record.name === 'string' && Array.isArray(record.levels) && Array.isArray(record.walls) &&
     Array.isArray(record.openings) && Array.isArray(record.rooms) && Array.isArray(record.furniture) &&
-    Array.isArray(record.finishes);
+    Array.isArray(record.finishes) && (record.mepDevices === undefined || Array.isArray(record.mepDevices)) &&
+    (record.mepRuns === undefined || Array.isArray(record.mepRuns));
 }
 
 async function askOpenAi(prompt: string): Promise<string> {
