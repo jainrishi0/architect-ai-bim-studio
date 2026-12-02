@@ -15,6 +15,7 @@ describe('atomic model transactions',()=>{
     expect(()=>applyModelTransaction(p,[{type:'add-wall',wall:{id:'bad',start:{x:0,y:0},end:{x:0,y:0},thickness:0,height:3,levelId:level}}])).toThrow(ModelTransactionError);
     expect(p.walls).toHaveLength(0);
   });
+  it('supports transactional stair placement and riser edits',()=>{const p=createEmptyProject(),level=p.levels[0].id;const stair={id:'ST-tx',position:{x:0,y:0},width:1.2,run:3,rise:2.8,risers:16,rotation:0,levelId:level};const result=applyModelTransaction(p,[{type:'add-stair',stair},{type:'update-stair',stairId:'ST-tx',patch:{risers:17}}]);expect(result.project.stairs?.[0].risers).toBe(17);});
   it('supports transactional beam placement and span edits',()=>{const p=createEmptyProject(),level=p.levels[0].id;const beam={id:'B-tx',start:{x:0,y:0},end:{x:3,y:0},width:.2,depth:.3,levelId:level,elevationOffset:2.8};const result=applyModelTransaction(p,[{type:'add-beam',beam},{type:'update-beam',beamId:'B-tx',patch:{end:{x:4,y:0}}}]);expect(result.project.beams?.[0].end.x).toBe(4);});
   it('supports atomic column placement and parameter updates',()=>{
     const p=createEmptyProject(),level=p.levels[0].id;
