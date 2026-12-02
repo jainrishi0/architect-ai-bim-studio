@@ -47,10 +47,19 @@ function orientation(a: Point2D, b: Point2D, c: Point2D): number {
   return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 }
 
+function onSegment(a:Point2D,b:Point2D,p:Point2D,epsilon=1e-9):boolean{
+  return p.x>=Math.min(a.x,b.x)-epsilon&&p.x<=Math.max(a.x,b.x)+epsilon&&
+    p.y>=Math.min(a.y,b.y)-epsilon&&p.y<=Math.max(a.y,b.y)+epsilon;
+}
+
 function segmentsIntersect(a: Point2D, b: Point2D, c: Point2D, d: Point2D): boolean {
-  const abC = orientation(a, b, c), abD = orientation(a, b, d);
-  const cdA = orientation(c, d, a), cdB = orientation(c, d, b);
-  return abC * abD <= 1e-9 && cdA * cdB <= 1e-9;
+  const abC=orientation(a,b,c),abD=orientation(a,b,d),cdA=orientation(c,d,a),cdB=orientation(c,d,b);
+  if (((abC>1e-9&&abD< -1e-9)||(abC< -1e-9&&abD>1e-9)) &&
+      ((cdA>1e-9&&cdB< -1e-9)||(cdA< -1e-9&&cdB>1e-9))) return true;
+  return (Math.abs(abC)<=1e-9&&onSegment(a,b,c)) ||
+    (Math.abs(abD)<=1e-9&&onSegment(a,b,d)) ||
+    (Math.abs(cdA)<=1e-9&&onSegment(c,d,a)) ||
+    (Math.abs(cdB)<=1e-9&&onSegment(c,d,b));
 }
 
 function segmentDistance(a: Point2D, b: Point2D, c: Point2D, d: Point2D): number {
