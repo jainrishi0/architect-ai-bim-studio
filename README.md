@@ -32,11 +32,11 @@ See [Product Brief](docs/PRODUCT_BRIEF.md), [Architecture](docs/ARCHITECTURE.md)
 
 The current working slice includes:
 
-- Persisted wall, hosted opening, room, furniture, structural column/beam/stair/ramp/railing/railing, grid, dimension, wall-assembly, sheet, level, and slab data, including optional slab void rings
+- Persisted wall, hosted opening, room, furniture, structural column/beam/stair/ramp/railing/single-plane roof/railing, grid, dimension, wall-assembly, sheet, level, and slab data, including optional slab void rings
 - Legacy project normalization, undo snapshots, and live model validation
-- Active-storey drafting and level-aware wall/furniture/slab/column/beam/straight-stair/ramp/railing placement in the 3D viewport
+- Active-storey drafting and level-aware wall/furniture/slab/column/beam/straight-stair/ramp/railing/pitched-roof placement in the 3D viewport
 - Grid-axis drawing, wall endpoint/centerline snapping, and wall-junction/near-miss checks
-- Editable layered wall assemblies, room finish assignments, wall/room/slab/assembly/column/beam/stair/ramp/railing quantity schedules, including a 1:12 ramp slope flag, and host/storey-linked door-window schedule
+- Editable layered wall assemblies, room finish assignments, wall/room/slab/assembly/column/beam/stair/ramp/railing/roof quantity schedules, including a 1:12 ramp slope flag, and host/storey-linked door-window schedule
 - Wall elevations, fitted A3 plan sheets, vector plan SVG, millimetre-based plan DXF, and diagrammatic straight-cut section SVG exports
 - Full-model JSON import/export with schema normalization and validation feedback
 - IFC4 STEP semantic exchange prototype for storeys, walls, openings, spaces, furniture, containment and property sets
