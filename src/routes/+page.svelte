@@ -19,6 +19,7 @@
   import { buildRoomSchedule } from '$lib/geometry/room-schedule';
   import { polygonArea, slabVolume } from '$lib/geometry/slabs';
   import { generatePlanSvg } from '$lib/documentation/plan-svg';
+  import { generatePlanDxf } from '$lib/documentation/plan-dxf';
   import { generateWallElevationSvg } from '$lib/documentation/wall-elevation-svg';
   import { generatePlanSheetSvg } from '$lib/documentation/plan-sheet-svg';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
@@ -315,6 +316,10 @@
     const svg=generateWallElevationSvg({...project,walls,openings,wallAssemblies,finishes},selectedId);
     const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-wall-elevation.svg';a.click();URL.revokeObjectURL(url);status='Selected wall elevation SVG exported';
   }
+  function exportPlanDxf() {
+    const dxf=generatePlanDxf(activeLevelProject());
+    const blob=new Blob([dxf],{type:'application/dxf;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-plan.dxf';a.click();URL.revokeObjectURL(url);status='Active storey DXF exported · millimetre units';
+  }
   function exportPlanSvg() {
     const svg=generatePlanSvg(activeLevelProject());
     const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-plan.svg';a.click();URL.revokeObjectURL(url);status='Vector plan SVG exported';
@@ -361,7 +366,7 @@
   <header class="bar">
     <a class="brand" href="/" aria-label="Architect AI BIM Studio"><span class="logo">A<span>.</span></span><span><b>ARCHITECT AI</b><small>BIM STUDIO</small></span></a>
     <div class="project-name"><span class="green"></span><input aria-label="Project name" bind:value={project.name} /><small>LOCAL PROJECT</small></div>
-    <div class="head-actions"><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
+    <div class="head-actions"><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="quiet" onclick={exportPlanDxf}>Plan DXF ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
   </header>
 
   <div class="layout">
