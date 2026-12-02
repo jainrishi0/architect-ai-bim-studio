@@ -1,0 +1,47 @@
+import type { Project } from './types';
+
+export type ModelIssueSeverity = 'error' | 'warning';
+export interface ModelIssue { code: string; severity: ModelIssueSeverity; elementId?: string; message: string; }
+
+/** Pure, repeatable checks suitable for an issue panel and pre-export gate. */
+export function validateProject(project: Project): ModelIssue[] {
+  const issues: ModelIssue[] = [];
+  const ids = new Set<string>();
+  const register = (id: string, kind: string) => {
+    if (!id || ids.has(id)) issues.push({ code: 'DUPLICATE_OR_EMPTY_ID', severity: 'error', elementId: id, message: `${kind} has a missing or duplicate ID.` });
+    ids.add(id);
+  };
+  const levelIds = new Set(project.levels.map((level) => level.id));
+  project.levels.forEach((level) => {
+    register(level.id, 'Level');
+    if (!Number.isFinite(level.elevation)) issues.push({ code: 'INVALID_LEVEL_ELEVATION', severity: 'error', elementId: level.id, message: 'Level elevation must be finite.' });
+  });
+  project.walls.forEach((wall) => {
+    register(wall.id, 'Wall');
+    if (!levelIds.has(wall.levelId)) issues.push({ code: 'MISSING_LEVEL', severity: 'error', elementId: wall.id, message: 'Wall references a level that does not exist.' });
+    const length = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y);
+    if (!Number.isFinite(length) || length <= 1e-6) issues.push({ code: 'DEGENERATE_WALL', severity: 'error', elementId: wall.id, message: 'Wall length must be greater than zero.' });
+    if (!Number.isFinite(wall.thickness) || wall.thickness <= 0 || !Number.isFinite(wall.height) || wall.height <= 0) issues.push({ code: 'INVALID_WALL_DIMENSIONS', severity: 'error', elementId: wall.id, message: 'Wall thickness and height must be positive finite values.' });
+    if (wall.assemblyId && !project.wallAssemblies?.some((assembly) => assembly.id === wall.assemblyId)) issues.push({ code: 'UNKNOWN_WALL_ASSEMBLY', severity: 'warning', elementId: wall.id, message: 'Assigned wall assembly is missing.' });
+  });
+  project.openings.forEach((opening) => {
+    register(opening.id, 'Opening');
+    const wall = project.walls.find((candidate) => candidate.id === opening.wallId);
+    if (!wall) { issues.push({ code: 'ORPHAN_OPENING', severity: 'error', elementId: opening.id, message: 'Opening host wall does not exist.' }); return; }
+    const wallLength = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y);
+    if (opening.offset < 0 || opening.width <= 0 || opening.offset + opening.width > wallLength + 1e-6 || opening.height <= 0 || opening.sill < 0 || opening.sill + opening.height > wall.height + 1e-6) {
+      issues.push({ code: 'OPENING_OUT_OF_HOST_BOUNDS', severity: 'error', elementId: opening.id, message: 'Opening dimensions or placement exceed its host wall.' });
+    }
+  });
+  project.rooms.forEach((room) => {
+    register(room.id, 'Room');
+    if (room.polygon.length < 3 || !Number.isFinite(room.area) || room.area <= 0) issues.push({ code: 'INVALID_ROOM_GEOMETRY', severity: 'warning', elementId: room.id, message: 'Room needs a valid polygon and positive area.' });
+    if (!levelIds.has(room.levelId)) issues.push({ code: 'MISSING_LEVEL', severity: 'error', elementId: room.id, message: 'Room references a level that does not exist.' });
+  });
+  project.furniture.forEach((item) => {
+    register(item.id, 'Furniture');
+    if (![item.width, item.depth, item.height].every((value) => Number.isFinite(value) && value > 0)) issues.push({ code: 'INVALID_FURNITURE_DIMENSIONS', severity: 'error', elementId: item.id, message: 'Furniture dimensions must be positive and finite.' });
+    if (!levelIds.has(item.levelId)) issues.push({ code: 'MISSING_LEVEL', severity: 'error', elementId: item.id, message: 'Furniture references a level that does not exist.' });
+  });
+  return issues;
+}
