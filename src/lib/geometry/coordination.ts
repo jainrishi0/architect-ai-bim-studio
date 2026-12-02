@@ -16,7 +16,7 @@ function polygonsOverlap(a: {x:number;y:number}[], b: {x:number;y:number}[]): bo
 /** Reports intersecting furniture on the same storey; intentionally advisory, not a code-compliance ruling. */
 export function checkFurnitureOverlaps(items: Furniture[]): CoordinationIssue[] {
   const issues: CoordinationIssue[]=[];
-  const footprints=items.map(item=>({item,polygon:furnitureFootprint(item)}));
+  const footprints=items.map(item=>({item,polygon:furnitureFootprint({...item,parameters:item.parameters??{}})}));
   for(let i=0;i<footprints.length;i++)for(let j=i+1;j<footprints.length;j++){
     const a=footprints[i],b=footprints[j];
     if(a.item.levelId!==b.item.levelId)continue;
