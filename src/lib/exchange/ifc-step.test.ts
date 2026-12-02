@@ -41,7 +41,7 @@ describe('IFC STEP semantic export', () => {
     expect(out).toContain('IFCOPENINGELEMENT(');
     expect(out).toContain('IFCRELVOIDSELEMENT(');
     expect(out).toContain('IFCRELFILLSELEMENT(');
-    expect(out).toContain('IFCLABEL(\'gable\')');
+    expect(out).toContain('IFCLABEL(\'single-plane\')');
     expect(out).toContain('IFCREAL(24.)');
     expect(out).toContain('Pset_WallCommon');
     expect(out).toContain('FireRating');
