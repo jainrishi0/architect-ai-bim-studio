@@ -1,6 +1,6 @@
 import type { Project, BIMProperty } from '../model/types';
 
-export type IfcEntityType = 'IfcBuildingStorey' | 'IfcWall' | 'IfcDoor' | 'IfcWindow' | 'IfcSpace' | 'IfcFurnishingElement' | 'IfcColumn' | 'IfcBeam' | 'IfcStairFlight' | 'IfcRamp' | 'IfcRailing';
+export type IfcEntityType = 'IfcBuildingStorey' | 'IfcWall' | 'IfcDoor' | 'IfcWindow' | 'IfcSpace' | 'IfcFurnishingElement' | 'IfcColumn' | 'IfcBeam' | 'IfcStairFlight' | 'IfcRamp' | 'IfcRailing' | 'IfcRoof';
 export interface IfcPropertySetDraft { name: string; properties: BIMProperty[]; }
 export interface IfcEntityDraft {
   globalId: string; entityType: IfcEntityType; name: string; sourceId: string;
@@ -26,6 +26,7 @@ export function buildIfcExchangeDraft(project: Project): IfcExchangeDraft {
   project.stairs?.forEach(st=>add({globalId:st.id,entityType:'IfcStairFlight',name:st.id,sourceId:st.id,storeyId:st.levelId,propertySets:[{name:'Pset_StairFlightCommon',properties:[{name:'OverallWidth',value:st.width},{name:'RunLength',value:st.run},{name:'TotalRise',value:st.rise},{name:'NumberOfRisers',value:st.risers},{name:'Rotation',value:st.rotation}]}]}));
   project.ramps?.forEach(r=>add({globalId:r.id,entityType:'IfcRamp',name:r.id,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_RampCommon',properties:[{name:'OverallWidth',value:r.width},{name:'RunLength',value:r.run},{name:'TotalRise',value:r.rise},{name:'SlopeRatio',value:rampRatio(r.run,r.rise)},{name:'SlabThickness',value:r.thickness}]}]}));
   project.railings?.forEach(r=>add({globalId:r.id,entityType:'IfcRailing',name:r.id,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_RailingCommon',properties:[{name:'OverallHeight',value:r.height},{name:'ProfileWidth',value:r.profileWidth},{name:'PostSpacing',value:r.postSpacing},{name:'Length',value:Math.hypot(r.end.x-r.start.x,r.end.y-r.start.y)}]}]}));
+  project.roofs?.forEach(r=>add({globalId:r.id,entityType:'IfcRoof',name:r.name,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_RoofCommon',properties:[{name:'PitchAngle',value:r.pitchDegrees},{name:'SlopeDirection',value:r.slopeDirection},{name:'Thickness',value:r.thickness},{name:'PlanArea',value:r.polygon.length>=3?roofArea(r.polygon):0}]}]}));
   return {format:'IFC4-DRAFT-MAPPING',projectId:project.id,projectName:project.name,storeys,elements,relationships,warnings};
 }
 
@@ -40,6 +41,7 @@ function stepGuid(value:string,index:number):string {
   let n=(a<<64n)|b,out='';for(let i=0;i<22;i++){out=alphabet[Number(n&63n)]+out;n>>=6n;}
   return out;
 }
+function roofArea(p:{x:number;y:number}[]):number{let a=0;for(let i=0;i<p.length;i++){const q=p[i],r=p[(i+1)%p.length];a+=q.x*r.y-r.x*q.y;}return Math.abs(a)/2;}
 function rampRatio(run:number,rise:number):number{return rise>0?run/rise:0;}
 function stepValue(value:string|number|boolean):string {
   if(typeof value==='boolean')return value?'.T.':'.F.';
