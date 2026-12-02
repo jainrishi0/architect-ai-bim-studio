@@ -2,9 +2,9 @@
   import { onMount } from 'svelte';
   import * as THREE from 'three';
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-  import type { Wall, Opening, Furniture, MaterialFinish } from '$lib/model/types';
+  import type { Wall, Opening, Furniture, MaterialFinish, Level } from '$lib/model/types';
 
-  let { walls = [], openings = [], furniture = [], finishes = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[]; finishes: MaterialFinish[] } = $props();
+  let { walls = [], openings = [], furniture = [], finishes = [], levels = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[]; finishes: MaterialFinish[]; levels:Level[] } = $props();
   let host: HTMLDivElement;
   let scene: THREE.Scene;
   let camera: THREE.PerspectiveCamera;
@@ -15,7 +15,7 @@
 
   function rebuildWalls() {
     if (!wallGroup) return;
-    wallGroup.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();}});
+    wallGroup.traverse((o:THREE.Object3D)=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach((m:THREE.Material)=>m.dispose());}});
     wallGroup.clear();
     for (const wall of walls) {
       const dx=wall.end.x-wall.start.x, dz=wall.end.y-wall.start.y, length=Math.hypot(dx,dz);
@@ -40,7 +40,8 @@
         if(w<=0.001||h<=0.001) continue;
         const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,wall.thickness),material);
         const t=(p.a+p.b)/2;
-        mesh.position.set(wall.start.x+dx*t/length,(p.bottom+p.top)/2,-(wall.start.y+dz*t/length));
+        const elevation=levels.find(level=>level.id===wall.levelId)?.elevation??0;
+        mesh.position.set(wall.start.x+dx*t/length,(p.bottom+p.top)/2+elevation,-(wall.start.y+dz*t/length));
         mesh.rotation.y=Math.atan2(dz,dx);
         mesh.castShadow=true;mesh.receiveShadow=true;wallGroup.add(mesh);
       }
@@ -49,7 +50,7 @@
 
   function rebuildFurniture() {
     if (!furnitureGroup) return;
-    furnitureGroup.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose());}});
+    furnitureGroup.traverse((o:THREE.Object3D)=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach((m:THREE.Material)=>m.dispose());}});
     furnitureGroup.clear();
     const material = (color:number) => new THREE.MeshStandardMaterial({color,roughness:.75});
     const colorHex=(value:string)=>Number.parseInt(value.replace('#',''),16);
@@ -57,7 +58,7 @@
       const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);
     };
     for(const item of furniture){
-      const g=new THREE.Group();g.position.set(item.position.x,0,-item.position.y);g.rotation.y=-item.rotation;furnitureGroup.add(g);
+      const g=new THREE.Group();g.position.set(item.position.x,levels.find(level=>level.id===item.levelId)?.elevation??0,-item.position.y);g.rotation.y=-item.rotation;furnitureGroup.add(g);
       const w=item.width,d=item.depth,h=item.height,p=item.parameters??{};
       const seat=p.seatHeight??Math.min(.46,h*.55),back=p.backHeight??h*.9,arm=p.armHeight??h*.7,top=p.topThickness??.06,leg=p.legHeight??Math.max(.08,h-top),panel=p.panelThickness??.025;
       const finish=colorHex(p.finishColor??'#8a8174'),fabric=colorHex(p.upholsteryColor??'#77695c');
