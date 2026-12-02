@@ -72,6 +72,23 @@ export function validateProject(project: Project): ModelIssue[] {
     if(![railing.start.x,railing.start.y,railing.end.x,railing.end.y,railing.height,railing.profileWidth,railing.postSpacing,railing.baseOffset,length].every(Number.isFinite)||length<=1e-6||railing.height<=0||railing.profileWidth<=0||railing.postSpacing<=0)issues.push({code:'INVALID_RAILING_GEOMETRY',severity:'error',elementId:railing.id,message:'Railing span, height, profile and post spacing must be positive and finite.'});
     if(railing.finishId&&!project.finishes.some(f=>f.id===railing.finishId))issues.push({code:'UNKNOWN_RAILING_FINISH',severity:'warning',elementId:railing.id,message:'Railing finish is missing from the material library.'});
   });
+  project.mepDevices?.forEach(device=>{
+    register(device.id,'MEP device');
+    if(!levelIds.has(device.levelId))issues.push({code:'MISSING_LEVEL',severity:'error',elementId:device.id,message:'MEP device references a missing level.'});
+    if(![device.position.x,device.position.y,device.width,device.depth,device.height,device.elevation,device.rotation].every(Number.isFinite)||
+      device.width<=0||device.depth<=0||device.height<=0)issues.push({code:'INVALID_MEP_DEVICE',severity:'error',elementId:device.id,message:'MEP device placement and dimensions must be finite with positive width, depth and height.'});
+    if(device.flowRate!==undefined&&(!Number.isFinite(device.flowRate)||device.flowRate<0))issues.push({code:'INVALID_MEP_FLOW',severity:'warning',elementId:device.id,message:'MEP device flow rate must be non-negative and finite.'});
+    if(device.electricalLoad!==undefined&&(!Number.isFinite(device.electricalLoad)||device.electricalLoad<0))issues.push({code:'INVALID_MEP_LOAD',severity:'warning',elementId:device.id,message:'MEP device electrical load must be non-negative and finite.'});
+  });
+  project.mepRuns?.forEach(run=>{
+    register(run.id,'MEP run');
+    if(!levelIds.has(run.levelId))issues.push({code:'MISSING_LEVEL',severity:'error',elementId:run.id,message:'MEP run references a missing level.'});
+    const length=Math.hypot(run.end.x-run.start.x,run.end.y-run.start.y);
+    const dims=[run.start.x,run.start.y,run.end.x,run.end.y,run.width,run.height,run.elevation,length,run.insulationThickness??0];
+    if(!dims.every(Number.isFinite)||length<=1e-6||run.width<=0||run.height<=0||(run.insulationThickness??0)<0||
+      (run.kind==='pipe'&&(!Number.isFinite(run.diameter)||!run.diameter||run.diameter<=0)))
+      issues.push({code:'INVALID_MEP_RUN',severity:'error',elementId:run.id,message:'MEP run needs finite distinct endpoints, positive dimensions and a positive pipe diameter for pipe runs.'});
+  });
   project.ramps?.forEach(ramp=>{
     register(ramp.id,'Ramp');
     if(!levelIds.has(ramp.levelId))issues.push({code:'MISSING_LEVEL',severity:'error',elementId:ramp.id,message:'Ramp references a level that does not exist.'});
