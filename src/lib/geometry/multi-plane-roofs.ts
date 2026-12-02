@@ -34,21 +34,30 @@ function polygonArea3D(points: Point3D[]): number {
   }
   return Math.hypot(x, y, z) / 2;
 }
-function validateRectangle(points: Point2D[]): { minX:number; maxX:number; minY:number; maxY:number; width:number; depth:number } {
-  if (points.length !== 4 || points.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) {
-    throw new Error('Multi-plane roof generator currently requires four finite rectangular footprint corners.');
+interface RectangleFrame {
+  origin:Point2D; axisU:Point2D; axisV:Point2D; width:number; depth:number;
+}
+
+/** Validates a four-corner rectangle in perimeter order, including rotated rectangles. */
+function validateRectangle(points: Point2D[]): RectangleFrame {
+  if(points.length!==4||points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))){
+    throw new Error('Multi-plane roof generator requires four finite rectangular footprint corners in perimeter order.');
   }
-  const minX = Math.min(...points.map((p) => p.x)), maxX = Math.max(...points.map((p) => p.x));
-  const minY = Math.min(...points.map((p) => p.y)), maxY = Math.max(...points.map((p) => p.y));
-  const expected = [[minX,minY],[maxX,minY],[maxX,maxY],[minX,maxY]];
-  const cornersMatch = expected.every(([x,y]) => points.some((p) => Math.abs(p.x-x)<1e-7 && Math.abs(p.y-y)<1e-7));
-  if (!cornersMatch || maxX-minX<=0 || maxY-minY<=0) throw new Error('Roof footprint must be a non-degenerate axis-aligned rectangle.');
-  return { minX,maxX,minY,maxY,width:maxX-minX,depth:maxY-minY };
+  const p0=points[0],p1=points[1],p2=points[2],p3=points[3];
+  const u={x:p1.x-p0.x,y:p1.y-p0.y},v={x:p3.x-p0.x,y:p3.y-p0.y};
+  const width=Math.hypot(u.x,u.y),depth=Math.hypot(v.x,v.y);
+  if(width<=1e-7||depth<=1e-7)throw new Error('Roof footprint must have non-zero edge lengths.');
+  const orthogonality=Math.abs(u.x*v.x+u.y*v.y)/(width*depth);
+  const expected={x:p0.x+u.x+v.x,y:p0.y+u.y+v.y};
+  if(orthogonality>1e-6||Math.hypot(p2.x-expected.x,p2.y-expected.y)>1e-6*Math.max(width,depth,1)){
+    throw new Error('Roof footprint must be a non-degenerate rectangle with ordered corners.');
+  }
+  return{origin:{...p0},axisU:{x:u.x/width,y:u.y/width},axisV:{x:v.x/depth,y:v.y/depth},width,depth};
 }
 
 /**
  * Generates independent sloped roof planes for an axis-aligned rectangular
- * gable or hip roof. Geometry is a conceptual surface model; framing, fascia,
+ * gable or hip roof over an axis-aligned or rotated rectangular footprint. Geometry is a conceptual surface model; framing, fascia,
  * gutters, valleys, penetrations and boolean solids are separate systems.
  */
 export function buildMultiPlaneRoof(spec: RectangularRoofSpec): MultiPlaneRoofResult {
@@ -64,9 +73,11 @@ export function buildMultiPlaneRoof(spec: RectangularRoofSpec): MultiPlaneRoofRe
   const ridgeInset = spec.form === 'hip' ? halfDepth : 0;
   const ridgeStart = uMin + ridgeInset, ridgeEnd = uMax - ridgeInset;
   const pitch = Math.tan(spec.pitchDegrees * Math.PI / 180), ridgeZ = spec.eaveElevation + halfDepth * pitch;
-  const toWorld = (u:number,v:number,z:number):Point3D => spec.ridgeAxis === 'x'
-    ? {x:bounds.minX+u,y:bounds.minY+v,z}
-    : {x:bounds.minX+v,y:bounds.minY+u,z};
+  const toWorld = (u:number,v:number,z:number):Point3D => {
+    const alongU=spec.ridgeAxis==='x'?u:v,alongV=spec.ridgeAxis==='x'?v:u;
+    return{x:bounds.origin.x+bounds.axisU.x*alongU+bounds.axisV.x*alongV,
+      y:bounds.origin.y+bounds.axisU.y*alongU+bounds.axisV.y*alongV,z};
+  };
   const at = (u:number,v:number,z:number) => toWorld(u,v,z);
   const lowA=at(uMin,vMin,spec.eaveElevation), lowB=at(uMax,vMin,spec.eaveElevation);
   const highA=at(uMin,vMax,spec.eaveElevation), highB=at(uMax,vMax,spec.eaveElevation);
@@ -96,6 +107,10 @@ export function buildMultiPlaneRoof(spec: RectangularRoofSpec): MultiPlaneRoofRe
 export function validateRoofPenetration(outline: Point2D[], penetration: Point2D[]): { valid:boolean; reason?:string } {
   if (penetration.length < 3 || penetration.some((p)=>!Number.isFinite(p.x)||!Number.isFinite(p.y))) return {valid:false,reason:'Penetration must be a finite polygon with at least three vertices.'};
   const b=validateRectangle(outline),tol=1e-7;
-  const inside=penetration.every((p)=>p.x>=b.minX-tol&&p.x<=b.maxX+tol&&p.y>=b.minY-tol&&p.y<=b.maxY+tol);
+  const inside=penetration.every(p=>{
+    const dx=p.x-b.origin.x,dy=p.y-b.origin.y;
+    const u=dx*b.axisU.x+dy*b.axisU.y,v=dx*b.axisV.x+dy*b.axisV.y;
+    return u>=-tol&&u<=b.width+tol&&v>=-tol&&v<=b.depth+tol;
+  });
   return inside?{valid:true}:{valid:false,reason:'Penetration extends beyond the roof footprint.'};
 }
