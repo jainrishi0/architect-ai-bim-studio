@@ -309,6 +309,10 @@
       status=result.unplacedFixtures?'RCP layout exported · '+result.unplacedFixtures+' fixture(s) could not be placed':'Preliminary reflected-ceiling layout exported · '+result.fixtures.length+' fixtures';
     } catch(error) { status='RCP layout unavailable · '+(error instanceof Error?error.message:'invalid room/lighting inputs'); }
   }
+  function updateAccessibilityRule(key: keyof AccessibilityRuleSet, value: number) {
+    if (!Number.isFinite(value) || value <= 0) { status='Accessibility threshold must be a positive finite value'; return; }
+    accessibilityRules={...accessibilityRules,[key]:value};
+  }
   function checkSelectedRoomTurningSpace(room: Room) {
     const center=room.polygon.reduce((sum,point)=>({x:sum.x+point.x/room.polygon.length,y:sum.y+point.y/room.polygon.length}),{x:0,y:0});
     const obstacles=furniture.filter(item=>item.levelId===room.levelId).map(item=>({id:item.id,polygon:furnitureFootprint({...item,parameters:item.parameters??{}})}));
@@ -694,13 +698,13 @@
       <div class="panel-title right-title">ACCESSIBILITY SCREENING <span>{accessibilityIssues.length}</span></div>
       <div class="accessibility-panel">
         <div class="accessibility-grid">
-          <label>Door clear width m<input type="number" min=".1" step=".01" value={accessibilityRules.minimumDoorClearWidth} onchange={(e)=>accessibilityRules={...accessibilityRules,minimumDoorClearWidth:Number(e.currentTarget.value)}/></label>
-          <label>Route clear width m<input type="number" min=".1" step=".01" value={accessibilityRules.minimumRouteClearWidth} onchange={(e)=>accessibilityRules={...accessibilityRules,minimumRouteClearWidth:Number(e.currentTarget.value)}/></label>
-          <label>Minimum stair tread m<input type="number" min=".1" step=".01" value={accessibilityRules.minimumTreadDepth} onchange={(e)=>accessibilityRules={...accessibilityRules,minimumTreadDepth:Number(e.currentTarget.value)}/></label>
-          <label>Maximum riser m<input type="number" min=".1" step=".005" value={accessibilityRules.maximumRiserHeight} onchange={(e)=>accessibilityRules={...accessibilityRules,maximumRiserHeight:Number(e.currentTarget.value)}/></label>
-          <label>Maximum ramp slope rise/run<input type="number" min=".001" max="1" step=".001" value={accessibilityRules.maximumRampSlope} onchange={(e)=>accessibilityRules={...accessibilityRules,maximumRampSlope:Number(e.currentTarget.value)}/></label>
-          <label>Ramp rise between landings m<input type="number" min=".1" step=".05" value={accessibilityRules.maximumRampRiseBetweenLandings} onchange={(e)=>accessibilityRules={...accessibilityRules,maximumRampRiseBetweenLandings:Number(e.currentTarget.value)}/></label>
-          <label>Turning circle diameter m<input type="number" min=".5" step=".05" value={accessibilityRules.turningCircleDiameter} onchange={(e)=>accessibilityRules={...accessibilityRules,turningCircleDiameter:Number(e.currentTarget.value)}/></label>
+          <label>Door clear width m<input type="number" min=".1" step=".01" value={accessibilityRules.minimumDoorClearWidth} onchange={(e)=>updateAccessibilityRule('minimumDoorClearWidth',Number(e.currentTarget.value))}/></label>
+          <label>Route clear width m<input type="number" min=".1" step=".01" value={accessibilityRules.minimumRouteClearWidth} onchange={(e)=>updateAccessibilityRule('minimumRouteClearWidth',Number(e.currentTarget.value))}/></label>
+          <label>Minimum stair tread m<input type="number" min=".1" step=".01" value={accessibilityRules.minimumTreadDepth} onchange={(e)=>updateAccessibilityRule('minimumTreadDepth',Number(e.currentTarget.value))}/></label>
+          <label>Maximum riser m<input type="number" min=".1" step=".005" value={accessibilityRules.maximumRiserHeight} onchange={(e)=>updateAccessibilityRule('maximumRiserHeight',Number(e.currentTarget.value))}/></label>
+          <label>Maximum ramp slope rise/run<input type="number" min=".001" max="1" step=".001" value={accessibilityRules.maximumRampSlope} onchange={(e)=>updateAccessibilityRule('maximumRampSlope',Number(e.currentTarget.value))}/></label>
+          <label>Ramp rise between landings m<input type="number" min=".1" step=".05" value={accessibilityRules.maximumRampRiseBetweenLandings} onchange={(e)=>updateAccessibilityRule('maximumRampRiseBetweenLandings',Number(e.currentTarget.value))}/></label>
+          <label>Turning circle diameter m<input type="number" min=".5" step=".05" value={accessibilityRules.turningCircleDiameter} onchange={(e)=>updateAccessibilityRule('turningCircleDiameter',Number(e.currentTarget.value))}/></label>
         </div>
         <small>These are editable screening criteria, not automatic code certification. Configure the applicable authority, occupancy and project requirements.</small>
         {#if accessibilityIssues.length}<div class="accessibility-issue-list">{#each accessibilityIssues as issue (issue.code+'-'+(issue.elementId??''))}<div><b>{issue.code.replaceAll('_',' ')}</b><small>{issue.message}</small></div>{/each}</div>{:else}<div class="validation-clean">✓ No configured door, stair or ramp threshold findings</div>{/if}
