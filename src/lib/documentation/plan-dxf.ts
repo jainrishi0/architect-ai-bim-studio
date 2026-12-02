@@ -6,6 +6,7 @@ import {beamFootprint} from '../geometry/beams';
 import {stairFootprint} from '../geometry/stairs';
 import {rampFootprint} from '../geometry/ramps';
 import {railingFootprint} from '../geometry/railings';
+import {mepDeviceFootprint,mepRunFootprint} from '../geometry/mep';
 
 const mm=(v:number)=>Math.round(v*1000*1000)/1000;
 const pair=(code:number,value:string|number)=>String(code)+'\n'+String(value)+'\n';
