@@ -38,6 +38,19 @@ describe('validateProject', () => {
     const invalid = validateProject(project).find(issue => issue.code === 'INVALID_GRID_AXIS');
     expect(invalid?.elementId).toBe('grid-bad');
   });
+  it('rejects non-finite hosted opening values instead of letting NaN pass bounds checks', () => {
+    const project=createEmptyProject(),level=project.levels[0].id;
+    project.walls.push({id:'w',start:{x:0,y:0},end:{x:4,y:0},thickness:.15,height:3,levelId:level});
+    project.openings.push({id:'o',wallId:'w',kind:'window',offset:NaN,width:1,height:1,sill:1});
+    expect(validateProject(project).some(issue=>issue.code==='NON_FINITE_OPENING')).toBe(true);
+  });
+  it('reports missing assigned material finishes and invalid dimension geometry', () => {
+    const project=createEmptyProject(),level=project.levels[0].id;
+    project.walls.push({id:'w',start:{x:0,y:0},end:{x:2,y:0},thickness:.1,height:2,levelId:level,finishId:'gone'});
+    project.dimensions=[{id:'d',start:{x:0,y:0},end:{x:0,y:0},offset:0,levelId:level,type:'aligned'}];
+    const codes=validateProject(project).map(issue=>issue.code);
+    expect(codes).toContain('UNKNOWN_WALL_FINISH');expect(codes).toContain('INVALID_DIMENSION_GEOMETRY');
+  });
   it('detects duplicate identifiers across model categories', () => {
     const project = createEmptyProject();
     project.walls.push({ id: project.levels[0].id, start: { x: 0, y: 0 }, end: { x: 1, y: 0 }, thickness: 0.1, height: 2, levelId: project.levels[0].id });
