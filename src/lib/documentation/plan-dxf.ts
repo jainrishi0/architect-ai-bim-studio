@@ -1,6 +1,7 @@
 import type {Project,Point2D} from '../model/types';
 import {distance} from '../geometry/measure';
 import {furnitureFootprint} from '../geometry/furniture';
+import {columnFootprint} from '../geometry/columns';
 
 const mm=(v:number)=>Math.round(v*1000*1000)/1000;
 const pair=(code:number,value:string|number)=>String(code)+'\n'+String(value)+'\n';
@@ -30,8 +31,9 @@ export function generatePlanDxf(project:Project):string {
  for(const room of project.rooms){entities+=poly(room.polygon,'ROOMS')+textEntity(room.polygon.reduce((p,q)=>({x:p.x+q.x/room.polygon.length,y:p.y+q.y/room.polygon.length}),{x:0,y:0}),room.name+' '+room.area.toFixed(2)+' m2','ROOMS');}
  for(const slab of project.slabs??[]){entities+=poly(slab.polygon,'SLABS');for(const hole of slab.holes??[])entities+=poly(hole,'SLAB-VOIDS');}
  for(const item of project.furniture)entities+=poly(furnitureFootprint({...item,parameters:item.parameters??{}}),'FURNITURE');
+ for(const column of project.columns??[])entities+=poly(columnFootprint(column),'COLUMNS');
  for(const dim of project.dimensions??[])entities+=line(dim.start,dim.end,'DIMENSIONS')+textEntity({x:(dim.start.x+dim.end.x)/2,y:(dim.start.y+dim.end.y)/2},distance(dim.start,dim.end).toFixed(dim.precision??2)+' m','DIMENSIONS');
  const header=pair(0,'SECTION')+pair(2,'HEADER')+pair(9,'$ACADVER')+pair(1,'AC1009')+pair(9,'$INSUNITS')+pair(70,4)+pair(0,'ENDSEC');
- const tables=pair(0,'SECTION')+pair(2,'TABLES')+pair(0,'TABLE')+pair(2,'LAYER')+pair(70,7)+['WALLS','GRID','ROOMS','SLABS','SLAB-VOIDS','FURNITURE','DIMENSIONS'].map((name,i)=>pair(0,'LAYER')+pair(2,name)+pair(70,0)+pair(62,i===0?7: i===1?4: i===2?3: i===3?8: i===4?2:6)+pair(6,'CONTINUOUS')).join('')+pair(0,'ENDTAB')+pair(0,'ENDSEC');
+ const tables=pair(0,'SECTION')+pair(2,'TABLES')+pair(0,'TABLE')+pair(2,'LAYER')+pair(70,8)+['WALLS','GRID','ROOMS','SLABS','SLAB-VOIDS','FURNITURE','DIMENSIONS','COLUMNS'].map((name,i)=>pair(0,'LAYER')+pair(2,name)+pair(70,0)+pair(62,i===0?7: i===1?4: i===2?3: i===3?8: i===4?2:6)+pair(6,'CONTINUOUS')).join('')+pair(0,'ENDTAB')+pair(0,'ENDSEC');
  return header+tables+pair(0,'SECTION')+pair(2,'ENTITIES')+entities+pair(0,'ENDSEC')+pair(0,'EOF');
 }
