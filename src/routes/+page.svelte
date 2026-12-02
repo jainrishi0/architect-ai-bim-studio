@@ -17,7 +17,7 @@
   import { buildAssemblyTakeoff } from '$lib/geometry/assembly-takeoff';
   import { buildWallSchedule } from '$lib/geometry/wall-schedule';
   import { buildRoomSchedule } from '$lib/geometry/room-schedule';
-  import { polygonArea, slabNetArea, slabVolume } from '$lib/geometry/slabs';
+  import { slabNetArea, slabVolume } from '$lib/geometry/slabs';
   import { generatePlanSvg } from '$lib/documentation/plan-svg';
   import { generatePlanDxf } from '$lib/documentation/plan-dxf';
   import { generateWallElevationSvg } from '$lib/documentation/wall-elevation-svg';
