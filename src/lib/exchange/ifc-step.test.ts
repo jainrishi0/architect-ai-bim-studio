@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { createEmptyProject } from '../model/types';
+import { exportIfc4Step } from './ifc-step';
+
+describe('IFC STEP semantic export', () => {
+  it('writes an IFC4 STEP envelope with stable IFC GlobalIds and native element types', () => {
+    const p=createEmptyProject('Studio O\'Brien');
+    const level=p.levels[0].id;
+    p.walls.push({id:'wall-A',start:{x:0,y:0},end:{x:4,y:0},thickness:.2,height:3,levelId:level,properties:[{name:'FireRating',value:'2 hr'}]});
+    p.openings.push({id:'door-A',wallId:'wall-A',kind:'door',offset:1,width:.9,height:2.1,sill:0});
+    const out=exportIfc4Step(p);
+    expect(out).toContain('ISO-10303-21;');
+    expect(out).toContain("FILE_SCHEMA(('IFC4'))");
+    expect(out).toContain('IFCWALL(');
+    expect(out).toContain('IFCDOOR(');
+    expect(out).toContain('IFCRELVOIDSELEMENT(');
+    expect(out).toContain('Pset_WallCommon');
+    expect(out).toContain('FireRating');
+    expect(out).toContain('END-ISO-10303-21;');
+    expect(out.match(/IFCWALL\('([0-9A-Za-z_$]{22})'/)?.[1]).toHaveLength(22);
+  });
+  it('escapes STEP apostrophes and strips control characters from project strings', () => {
+    const p=createEmptyProject("Owner's\nPlan");
+    const out=exportIfc4Step(p);
+    expect(out).toContain("'Owner''s Plan'");
+    expect(out).not.toContain('Owner\'s\nPlan');
+  });
+});
