@@ -4,6 +4,7 @@
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
   import type { Wall, Opening, Furniture, MaterialFinish, Level, FloorSlab, Column, Beam, Stair, Ramp, Railing, Roof } from '$lib/model/types';
   import { roofElevationAt } from '$lib/geometry/roofs';
+  import { buildMultiPlaneRoof } from '$lib/geometry/multi-plane-roofs';
 
   let { walls = [], openings = [], furniture = [], finishes = [], levels = [], slabs = [], columns = [], beams = [], stairs = [], ramps = [], railings = [], roofs = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[]; finishes: MaterialFinish[]; levels:Level[]; slabs:FloorSlab[]; columns:Column[]; beams:Beam[]; stairs:Stair[]; ramps:Ramp[]; railings:Railing[]; roofs:Roof[] } = $props();
   let host: HTMLDivElement;
@@ -75,10 +76,44 @@
   function rebuildRoofs(){
     if(!roofGroup)return;
     roofGroup.traverse((o:THREE.Object3D)=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach((m:THREE.Material)=>m.dispose());}});roofGroup.clear();
-    for(const roof of roofs){if(roof.polygon.length<3||roof.thickness<=0)continue;const shape=new THREE.Shape();shape.moveTo(roof.polygon[0].x,roof.polygon[0].y);for(let i=1;i<roof.polygon.length;i++)shape.lineTo(roof.polygon[i].x,roof.polygon[i].y);shape.closePath();
+    for(const roof of roofs){
+      if(roof.polygon.length<3||roof.thickness<=0)continue;
+      const level=levels.find(l=>l.id===roof.levelId)?.elevation??0;
+      const finish=finishes.find(f=>f.id===roof.finishId);
+      const material=new THREE.MeshStandardMaterial({color:finish?.colorHex??0x8f8a7f,roughness:.8,side:THREE.DoubleSide});
+      if(roof.form==='gable'||roof.form==='hip'){
+        try{
+          const generated=buildMultiPlaneRoof({id:roof.id,outline:roof.polygon,form:roof.form,ridgeAxis:roof.ridgeAxis??'x',
+            eaveElevation:roof.elevationOffset,pitchDegrees:roof.pitchDegrees,thickness:roof.thickness,overhang:roof.overhang??0});
+          for(const plane of generated.planes){
+            const vertices:number[]=[];
+            const point=(p:{x:number;y:number;z:number},underside=false)=>[p.x,level+p.z-(underside?roof.thickness:0),-p.y];
+            const triangle=(a:number[],b:number[],c:number[])=>vertices.push(...a,...b,...c);
+            const points=plane.points;
+            for(let i=1;i<points.length-1;i++){
+              triangle(point(points[0]),point(points[i]),point(points[i+1]));
+              triangle(point(points[0],true),point(points[i+1],true),point(points[i],true));
+            }
+            for(let i=0;i<points.length;i++){
+              const next=(i+1)%points.length,a=point(points[i]),b=point(points[next]),c=point(points[next],true),d=point(points[i],true);
+              triangle(a,b,c);triangle(a,c,d);
+            }
+            const geometry=new THREE.BufferGeometry();
+            geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+            geometry.computeVertexNormals();
+            const mesh=new THREE.Mesh(geometry,material.clone());mesh.name=plane.id;mesh.castShadow=true;mesh.receiveShadow=true;roofGroup.add(mesh);
+          }
+        }catch(error){console.warn('Multi-plane roof could not be generated',roof.id,error);}
+        material.dispose();
+        continue;
+      }
+      const shape=new THREE.Shape();shape.moveTo(roof.polygon[0].x,roof.polygon[0].y);
+      for(let i=1;i<roof.polygon.length;i++)shape.lineTo(roof.polygon[i].x,roof.polygon[i].y);
+      shape.closePath();
       const geometry=new THREE.ExtrudeGeometry(shape,{depth:roof.thickness,bevelEnabled:false,steps:1});geometry.rotateX(-Math.PI/2);const pos=geometry.attributes.position;
-      const level=levels.find(l=>l.id===roof.levelId)?.elevation??0;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),extrusion=pos.getY(i),base=level+roofElevationAt(roof,{x,y:-z});pos.setY(i,base-(extrusion>0?roof.thickness:0));}geometry.computeVertexNormals();
-      const finish=finishes.find(f=>f.id===roof.finishId),mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:finish?.colorHex??0x8f8a7f,roughness:.8,side:THREE.DoubleSide}));mesh.castShadow=true;mesh.receiveShadow=true;roofGroup.add(mesh);
+      for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),extrusion=pos.getY(i),base=level+roofElevationAt(roof,{x,y:-z});pos.setY(i,base-(extrusion>0?roof.thickness:0));}
+      geometry.computeVertexNormals();
+      const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.receiveShadow=true;roofGroup.add(mesh);
     }
   }
   function rebuildRailings(){
