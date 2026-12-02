@@ -20,4 +20,14 @@ describe('furniture presets and footprint geometry',()=>{
   expect(Math.max(...p.map(q=>q.x))-Math.min(...p.map(q=>q.x))).toBeCloseTo(.6);
   expect(Math.max(...p.map(q=>q.y))-Math.min(...p.map(q=>q.y))).toBeCloseTo(1.8);
  });
+ it('exposes a broad architectural furniture and cabinetry catalog',()=>{
+  const kinds=['armchair','coffee-table','side-table','bookshelf','tv-console','vanity','bench','dining-chair','nightstand','kitchen-base','kitchen-wall','kitchen-island'] as const;
+  for(const kind of kinds){const item=createFurniture(kind,{x:0,y:0},'level-1');expect(item.width).toBeGreaterThan(0);expect(item.depth).toBeGreaterThan(0);expect(item.height).toBeGreaterThan(0);}
+ });
+ it('copies preset construction parameters into the model instance',()=>{
+  const cabinet=createFurniture('kitchen-base',{x:0,y:0},'level-1');
+  expect(cabinet.parameters?.doorCount).toBe(2);expect(cabinet.parameters?.drawerCount).toBe(3);
+  cabinet.parameters!.doorCount=4;
+  expect(createFurniture('kitchen-base',{x:1,y:1},'level-1').parameters?.doorCount).toBe(2);
+ });
 });
