@@ -21,6 +21,23 @@ export interface MaterialFinish {
   vocRating?: string;
   notes?: string;
 }
+export interface BIMProperty { name: string; value: string | number | boolean; unit?: string; }
+export interface ConstructionLayer {
+  id: string; name: string; material: string; thickness: number;
+  function: 'structure' | 'substrate' | 'insulation' | 'membrane' | 'finish' | 'other';
+  finishId?: string; priority?: number;
+}
+export interface WallAssembly {
+  id: string; name: string; category: 'wall' | 'floor' | 'roof' | 'ceiling';
+  layers: ConstructionLayer[]; description?: string;
+}
+export interface GridAxis { id: string; name: string; start: Point2D; end: Point2D; bubble?: string; }
+export interface Dimension {
+  id: string; start: Point2D; end: Point2D; offset: number;
+  levelId: string; type: 'linear' | 'aligned'; precision?: number; prefix?: string; suffix?: string;
+}
+export interface Annotation { id: string; text: string; position: Point2D; levelId: string; kind: 'text' | 'tag' | 'callout'; targetId?: string; }
+export interface DrawingSheet { id: string; name: string; number: string; paper: 'A0'|'A1'|'A2'|'A3'|'A4'|'custom'; scale: string; viewIds: string[]; }
 export interface Wall {
   id: string;
   start: Point2D;
@@ -29,6 +46,9 @@ export interface Wall {
   height: number;
   levelId: string;
   finishId?: string;
+  assemblyId?: string;
+  classification?: string;
+  properties?: BIMProperty[];
 }
 export interface Opening {
   id: string;
@@ -52,8 +72,13 @@ export interface Room {
   area: number;
   perimeter: number;
   levelId: string;
+  floorFinishId?: string;
+  ceilingFinishId?: string;
+  wallFinishId?: string;
+  properties?: BIMProperty[];
 }
-export interface Level { id: string; name: string; elevation: number; }
+export interface Level { id: string; name: string; elevation: number; height?: number; }
+
 export interface Project {
   schemaVersion: 1;
   id: string;
@@ -65,6 +90,12 @@ export interface Project {
   rooms: Room[];
   furniture: Furniture[];
   finishes: MaterialFinish[];
+  /** Optional additions preserve compatibility with projects created before BIM data was introduced. */
+  wallAssemblies?: WallAssembly[];
+  grids?: GridAxis[];
+  dimensions?: Dimension[];
+  annotations?: Annotation[];
+  sheets?: DrawingSheet[];
   createdAt: string;
   updatedAt: string;
 }
@@ -82,6 +113,7 @@ export function createEmptyProject(name = 'Untitled project'): Project {
     rooms: [],
     furniture: [],
     finishes: [],
+    wallAssemblies: [], grids: [], dimensions: [], annotations: [], sheets: [],
     createdAt: now,
     updatedAt: now
   };
