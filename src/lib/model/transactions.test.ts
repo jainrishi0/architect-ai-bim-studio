@@ -15,6 +15,7 @@ describe('atomic model transactions',()=>{
     expect(()=>applyModelTransaction(p,[{type:'add-wall',wall:{id:'bad',start:{x:0,y:0},end:{x:0,y:0},thickness:0,height:3,levelId:level}}])).toThrow(ModelTransactionError);
     expect(p.walls).toHaveLength(0);
   });
+  it('supports transactional beam placement and span edits',()=>{const p=createEmptyProject(),level=p.levels[0].id;const beam={id:'B-tx',start:{x:0,y:0},end:{x:3,y:0},width:.2,depth:.3,levelId:level,elevationOffset:2.8};const result=applyModelTransaction(p,[{type:'add-beam',beam},{type:'update-beam',beamId:'B-tx',patch:{end:{x:4,y:0}}}]);expect(result.project.beams?.[0].end.x).toBe(4);});
   it('supports atomic column placement and parameter updates',()=>{
     const p=createEmptyProject(),level=p.levels[0].id;
     const column={id:'C-1',position:{x:1,y:1},shape:'rectangular' as const,width:.3,depth:.3,height:3,rotation:0,levelId:level};
