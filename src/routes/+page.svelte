@@ -275,7 +275,10 @@
   function onMove(event: PointerEvent) { cursor = svgToWorld(eventPoint(event)); }
   function onCanvasClick(event: MouseEvent) {
     const point = svgToWorld(eventPoint(event));
-    if (tool === 'ramp') {
+    if (tool === 'railing') {
+      if(!firstPoint){firstPoint=point;status='Railing start set · click endpoint';}
+      else{const length=distance(firstPoint,point);if(length<.1){status='Railing span too short';return;}saveUndo();const railing:Railing={id:crypto.randomUUID(),start:firstPoint,end:point,height:1.05,profileWidth:.05,postSpacing:1,baseOffset:0,levelId:activeLevelId};railings=[...railings,railing];project.railings=railings;firstPoint=null;selectedId=railing.id;status='Railing placed · 1050 mm high · posts at 1000 mm';}
+    } else if (tool === 'ramp') {
       saveUndo();const ramp:Ramp={id:crypto.randomUUID(),position:point,width:1.2,run:3,rise:.25,thickness:.15,rotation:0,levelId:activeLevelId};ramps=[...ramps,ramp];project.ramps=ramps;selectedId=ramp.id;status='Accessible ramp placed · 1:12 slope target';
     } else if (tool === 'stair') {
       saveUndo();const stair:Stair={id:crypto.randomUUID(),position:point,width:1.2,run:3,rise:2.8,risers:16,rotation:0,levelId:activeLevelId};stairs=[...stairs,stair];project.stairs=stairs;selectedId=stair.id;status='Straight stair placed · 1200 mm wide · 16 risers';
@@ -316,7 +319,8 @@
       if (!firstPoint) { firstPoint = point; status = 'Dimension: select second point · Esc cancels'; }
       else { if (distance(firstPoint,point)<0.001) { status='Dimension points too close'; return; } saveUndo(); dimensions=[...dimensions,{id:crypto.randomUUID(),start:firstPoint,end:point,offset:0.3,levelId:activeLevelId,type:'aligned',precision:2}]; project.dimensions=dimensions; firstPoint=null; status='Aligned dimension placed · '+distance(dimensions[dimensions.length-1].start,dimensions[dimensions.length-1].end).toFixed(2)+' m'; }
     } else {
-      const hitRamp=[...ramps].reverse().find(ramp=>pointInPolygon(point,rampFootprint(ramp)));if(hitRamp){selectedId=hitRamp.id;tool='select';status='Ramp selected · slope and dimensions editable via model batch';return;}
+      const hitRailing=[...railings].reverse().find(railing=>pointInPolygon(point,railingFootprint(railing)));if(hitRailing){selectedId=hitRailing.id;tool='select';status='Railing selected · edit height/post spacing via model batch';return;}
+    const hitRamp=[...ramps].reverse().find(ramp=>pointInPolygon(point,rampFootprint(ramp)));if(hitRamp){selectedId=hitRamp.id;tool='select';status='Ramp selected · slope and dimensions editable via model batch';return;}
     const hitStair=[...stairs].reverse().find(stair=>pointInPolygon(point,stairFootprint(stair)));if(hitStair){selectedId=hitStair.id;tool='select';status='Stair selected · edit run/rise/riser count via model batch';return;}
     const hitBeam=[...beams].reverse().find(beam=>pointInPolygon(point,beamFootprint(beam)));if(hitBeam){selectedId=hitBeam.id;tool='select';status='Beam selected · edit span and section via validated model batch';return;}
     const hitColumn=[...columns].reverse().find(column=>pointInPolygon(point,columnFootprint(column)));if(hitColumn){selectedId=hitColumn.id;tool='select';status='Column selected';return;}
@@ -439,6 +443,8 @@
   $: stairSvg = visibleStairs.map(stair=>({...stair,fp:stairFootprint(stair).map(p=>worldToSvg(p))}));
   $: visibleRamps = ramps.filter(ramp=>ramp.levelId===activeLevelId);
   $: rampSvg = visibleRamps.map(ramp=>({...ramp,fp:rampFootprint(ramp).map(p=>worldToSvg(p))}));
+  $: visibleRailings = railings.filter(railing=>railing.levelId===activeLevelId);
+  $: railingSvg = visibleRailings.map(railing=>({...railing,fp:railingFootprint(railing).map(p=>worldToSvg(p))}));
   $: wallSvg = visibleWalls.map(w => ({ ...w, a: worldToSvg(w.start), b: worldToSvg(w.end) }));
   $: dimensionSvg = dimensions.filter(d=>d.levelId===activeLevelId).map(d => ({ ...d, a: worldToSvg(d.start), b: worldToSvg(d.end), line: dimensionLinePoints(d), label: formatLength(measuredDimension(d), project.units, d.precision ?? 2) }));
   $: gridSvg = grids.map(g => ({...g,a:worldToSvg(g.start),b:worldToSvg(g.end),label:worldToSvg(gridLabelPosition(g))}));
@@ -502,6 +508,7 @@
           <line x1="0" y1="360" x2="1200" y2="360" stroke="#6c4d3c" stroke-opacity=".55" stroke-width="1"/><line x1="600" y1="0" x2="600" y2="720" stroke="#4a6074" stroke-opacity=".5" stroke-width="1"/>
           <g transform="translate(600 360)"><text x="12" y="-10" fill="#a27d5c" font-size="10">X</text><text x="10" y="22" fill="#7593ac" font-size="10">Y</text></g>
           {#each slabs.filter(slab=>slab.levelId===activeLevelId) as slab (slab.id)}<polygon points={slab.polygon.map(p=>{const q=worldToSvg(p);return q.x+','+q.y;}).join(' ')} fill={finishes.find(f=>f.id===slab.finishId)?.colorHex??'#c8c0b2'} fill-opacity=".48" stroke={selectedId===slab.id?'#e5bd7d':'#a39a8b'} stroke-width="2" onclick={(event)=>{event.stopPropagation();selectedId=slab.id;tool='select';status=slab.name+' selected';}}/>{/each}
+          {#each railingSvg as railing (railing.id)}<polygon points={railing.fp.map(p=>p.x+','+p.y).join(' ')} fill={selectedId===railing.id?'#e5bd7d':'#c3a77c'} fill-opacity=".75" stroke="#c9a66b" stroke-width="1.5" onclick={(event)=>{event.stopPropagation();selectedId=railing.id;tool='select';status='Railing selected';}}/>{/each}
           {#each rampSvg as ramp (ramp.id)}<polygon points={ramp.fp.map(p=>p.x+','+p.y).join(' ')} fill={selectedId===ramp.id?'#e5bd7d':'#7d9f9b'} fill-opacity=".65" stroke="#c9d7d2" stroke-width="1.5" onclick={(event)=>{event.stopPropagation();selectedId=ramp.id;tool='select';status='Ramp selected';}}/>{/each}
           {#each stairSvg as stair (stair.id)}<polygon points={stair.fp.map(p=>p.x+','+p.y).join(' ')} fill={selectedId===stair.id?'#e5bd7d':'#b7b2a8'} fill-opacity=".55" stroke="#e1d7c6" stroke-width="1.5" onclick={(event)=>{event.stopPropagation();selectedId=stair.id;tool='select';status='Stair selected';}}/>{@const pa=worldToSvg(stair.position)}{#each Array.from({length:stair.risers},(_,i)=>i) as i}<line x1={pa.x+Math.cos(stair.rotation)*stair.run*i/stair.risers*zoom} y1={pa.y-Math.sin(stair.rotation)*stair.run*i/stair.risers*zoom} x2={pa.x+Math.cos(stair.rotation)*stair.run*(i+1)/stair.risers*zoom} y2={pa.y-Math.sin(stair.rotation)*stair.run*(i+1)/stair.risers*zoom} stroke="#77736a" stroke-width="1" pointer-events="none"/>{/each}{/each}
           {#each beamSvg as beam (beam.id)}<polygon points={beam.fp.map(p=>p.x+','+p.y).join(' ')} fill={selectedId===beam.id?'#e5bd7d':'#9b9da5'} fill-opacity=".85" stroke="#d8d9df" stroke-width="1.5" onclick={(event)=>{event.stopPropagation();selectedId=beam.id;tool='select';status='Beam selected';}} pointer-events="visiblePainted"/>{/each}
