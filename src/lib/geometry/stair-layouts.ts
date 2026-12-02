@@ -130,7 +130,8 @@ export function createSwitchbackStair(stair:Stair,landingDepth=.9,gap=.12):Stair
 
 /** Creates a curved stair around a circular centreline; rise is distributed over the sampled arc. */
 export function createCurvedStair(stair:Stair,radius:number,sweepAngle=Math.PI/2,segments=24):Stair{
-  const path=sampleCircularStairPath(stair.position,radius,stair.rotation,sweepAngle,segments);
+  const center={x:stair.position.x-radius*Math.cos(stair.rotation),y:stair.position.y-radius*Math.sin(stair.rotation)};
+  const path=sampleCircularStairPath(center,radius,stair.rotation,sweepAngle,segments);
   const flight={id:stair.id+'-CURVE',path,width:stair.width,rise:stair.rise,risers:stair.risers};
   const geometry=buildMultiFlightStair([flight]);
   return{...stair,position:path[0],run:geometry.totalRun,flights:[flight],landings:[]};
