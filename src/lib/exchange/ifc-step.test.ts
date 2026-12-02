@@ -15,6 +15,8 @@ describe('IFC STEP semantic export', () => {
     p.ramps=[{id:'ramp-A',position:{x:0,y:0},width:1.2,run:3,rise:.25,thickness:.15,rotation:0,levelId:level}];
     p.railings=[{id:'railing-A',start:{x:0,y:0},end:{x:3,y:0},height:1.05,profileWidth:.05,postSpacing:1,baseOffset:0,levelId:level}];
     p.roofs=[{id:'roof-A',name:'Mono pitch',polygon:[{x:0,y:0},{x:4,y:0},{x:4,y:3}],thickness:.15,pitchDegrees:20,slopeDirection:0,levelId:level,elevationOffset:3}];
+    p.mepDevices=[{id:'device-A',name:'Supply diffuser',kind:'diffuser',system:'hvac',position:{x:1,y:1},width:.3,depth:.3,height:.12,elevation:2.7,rotation:0,levelId:level,flowRate:120}];
+    p.mepRuns=[{id:'run-A',name:'Supply duct',kind:'duct',system:'hvac',start:{x:0,y:0},end:{x:4,y:0},width:.4,height:.25,elevation:2.5,levelId:level}];
     const out=exportIfc4Step(p);
     expect(out).toContain('ISO-10303-21;');
     expect(out).toContain("FILE_SCHEMA(('IFC4'))");
@@ -31,6 +33,11 @@ describe('IFC STEP semantic export', () => {
     expect(out).toContain('IFCRAMP(');
     expect(out).toContain('IFCRAILING(');
     expect(out).toContain('IFCROOF(');
+    expect(out).toContain('IFCBUILDINGELEMENTPROXY(');
+    expect(out).toContain('MEP device / hvac / diffuser');
+    expect(out).toContain('MEP run / hvac / duct');
+    expect(out).toContain('Pset_DistributionElementCommon');
+    expect(out).toContain('Pset_DistributionFlowElementCommon');
     expect(out).toContain('IFCOPENINGELEMENT(');
     expect(out).toContain('IFCRELVOIDSELEMENT(');
     expect(out).toContain('IFCRELFILLSELEMENT(');
@@ -58,6 +65,8 @@ describe('IFC STEP semantic export', () => {
     p.stairs=[{id:'stair-A',position:{x:0,y:0},width:1.2,run:3,rise:2.8,risers:16,rotation:0,levelId:level}];
     p.ramps=[{id:'ramp-A',position:{x:0,y:0},width:1.2,run:3,rise:.25,thickness:.15,rotation:0,levelId:level}];
     p.railings=[{id:'rail-A',start:{x:0,y:0},end:{x:3,y:0},height:1.05,profileWidth:.05,postSpacing:1,baseOffset:0,levelId:level}];
+    p.mepDevices=[{id:'device-fixture',name:'AHU',kind:'ahu',system:'hvac',position:{x:1,y:1},width:1.2,depth:.8,height:1.8,elevation:.3,rotation:0,levelId:level}];
+    p.mepRuns=[{id:'run-fixture',name:'Duct',kind:'duct',system:'hvac',start:{x:0,y:0},end:{x:6,y:0},width:.4,height:.25,elevation:2.5,levelId:level}];
     p.roofs=[{id:'roof-A',name:'Gable',polygon:[{x:0,y:0},{x:6,y:0},{x:6,y:4},{x:0,y:4}],
       thickness:.15,pitchDegrees:25,slopeDirection:0,levelId:level,elevationOffset:3,form:'gable',ridgeAxis:'x',overhang:.25}];
     const out=exportIfc4Step(p);
