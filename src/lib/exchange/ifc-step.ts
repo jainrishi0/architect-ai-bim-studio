@@ -121,7 +121,130 @@ export function exportIfc4Step(project:Project):string {
   let next=1;const refs=new Map<string,number>();
   const emit=(entity:string,args:string)=>{const id=next++;lines.push(`#${id}=${entity}(${args});`);return id;};
   const guid=(id:string)=>stepString(stepGuid(id,0));
-),bodyContext=emit('IFCGEOMETRICREPRESENTATIONSUBCONTEXT',`'Body','Model',*,*,*,*,#${context},$,.MODEL_VIEW.`);
+),bodyContext=emit('IFCGEOMETRICREPRESENTATIONSUBCONTEXT',`'Body','Model',*,*,*,*,#${context},$,.MODEL_VIEW.,import type { Project, BIMProperty } from '../model/types';
+
+export type IfcEntityType = 'IfcBuildingStorey' | 'IfcWall' | 'IfcOpeningElement' | 'IfcDoor' | 'IfcWindow' | 'IfcSpace' | 'IfcFurnishingElement' | 'IfcColumn' | 'IfcBeam' | 'IfcStairFlight' | 'IfcRamp' | 'IfcRailing' | 'IfcRoof';
+export interface IfcPropertySetDraft { name: string; properties: BIMProperty[]; }
+export interface IfcEntityDraft {
+  globalId: string; entityType: IfcEntityType; name: string; sourceId: string;
+  storeyId?: string; propertySets: IfcPropertySetDraft[];
+}
+export interface IfcExchangeDraft {
+  format: 'IFC4-DRAFT-MAPPING'; projectId: string; projectName: string;
+  storeys: IfcEntityDraft[]; elements: IfcEntityDraft[];
+  relationships: { type: 'IfcRelContainedInSpatialStructure' | 'IfcRelVoidsElement' | 'IfcRelFillsElement'; relatingId: string; relatedId: string }[];
+  warnings: string[];
+}
+export function buildIfcExchangeDraft(project: Project): IfcExchangeDraft {
+  const warnings: string[] = [];
+  const storeys: IfcEntityDraft[] = project.levels.map(level => ({globalId:level.id,entityType:'IfcBuildingStorey',name:level.name,sourceId:level.id,propertySets:[]}));
+  const elements: IfcEntityDraft[] = [], relationships: IfcExchangeDraft['relationships']=[];
+  const add=(entity:IfcEntityDraft)=>{elements.push(entity);if(entity.storeyId&&storeys.some(s=>s.sourceId===entity.storeyId))relationships.push({type:'IfcRelContainedInSpatialStructure',relatingId:entity.storeyId,relatedId:entity.globalId});else warnings.push(`Element "${entity.name}" has no resolvable storey relationship.`);};
+  project.walls.forEach(w=>add({globalId:w.id,entityType:'IfcWall',name:w.id,sourceId:w.id,storeyId:w.levelId,propertySets:[{name:'Pset_WallCommon',properties:[{name:'IsExternal',value:false},...(w.properties??[])]}]}));
+  project.openings.forEach(o=>{const type=o.kind==='door'?'IfcDoor':'IfcWindow',storeyId=project.walls.find(w=>w.id===o.wallId)?.levelId,voidId=o.id+'-void';add({globalId:voidId,entityType:'IfcOpeningElement',name:'Opening '+o.id,sourceId:voidId,storeyId,propertySets:[{name:'Pset_OpeningElementCommon',properties:[{name:'Width',value:o.width,unit:'project length'},{name:'Height',value:o.height,unit:'project length'},{name:'SillHeight',value:o.sill,unit:'project length'}]}]});add({globalId:o.id,entityType:type,name:o.id,sourceId:o.id,storeyId,propertySets:[{name:o.kind==='door'?'Pset_DoorCommon':'Pset_WindowCommon',properties:[{name:'Width',value:o.width,unit:'project length'},{name:'Height',value:o.height,unit:'project length'},{name:'SillHeight',value:o.sill,unit:'project length'}]}]});if(project.walls.some(w=>w.id===o.wallId)){relationships.push({type:'IfcRelVoidsElement',relatingId:o.wallId,relatedId:voidId});relationships.push({type:'IfcRelFillsElement',relatingId:voidId,relatedId:o.id});}else warnings.push(`Opening "${o.id}" has a missing host wall.`);});
+  project.rooms.forEach(r=>add({globalId:r.id,entityType:'IfcSpace',name:r.name,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_SpaceCommon',properties:[{name:'GrossFloorArea',value:r.area,unit:'project area'},...(r.properties??[])]}]}));
+  project.furniture.forEach(f=>add({globalId:f.id,entityType:'IfcFurnishingElement',name:f.kind,sourceId:f.id,storeyId:f.levelId,propertySets:[{name:'Pset_Furniture',properties:[{name:'OverallWidth',value:f.width},{name:'OverallDepth',value:f.depth},{name:'OverallHeight',value:f.height}]}]}));
+  project.columns?.forEach(c=>add({globalId:c.id,entityType:'IfcColumn',name:c.id,sourceId:c.id,storeyId:c.levelId,propertySets:[{name:'Pset_ColumnCommon',properties:[{name:'Shape',value:c.shape},{name:'Width',value:c.width},{name:'Depth',value:c.depth},{name:'Height',value:c.height}]}]}));
+  project.beams?.forEach(b=>add({globalId:b.id,entityType:'IfcBeam',name:b.id,sourceId:b.id,storeyId:b.levelId,propertySets:[{name:'Pset_BeamCommon',properties:[{name:'Span',value:Math.hypot(b.end.x-b.start.x,b.end.y-b.start.y)},{name:'Width',value:b.width},{name:'Depth',value:b.depth},{name:'ElevationOffset',value:b.elevationOffset}]}]}));
+  project.stairs?.forEach(st=>add({globalId:st.id,entityType:'IfcStairFlight',name:st.id,sourceId:st.id,storeyId:st.levelId,propertySets:[{name:'Pset_StairFlightCommon',properties:[{name:'OverallWidth',value:st.width},{name:'RunLength',value:st.run},{name:'TotalRise',value:st.rise},{name:'NumberOfRisers',value:st.risers},{name:'Rotation',value:st.rotation}]}]}));
+  project.ramps?.forEach(r=>add({globalId:r.id,entityType:'IfcRamp',name:r.id,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_RampCommon',properties:[{name:'OverallWidth',value:r.width},{name:'RunLength',value:r.run},{name:'TotalRise',value:r.rise},{name:'SlopeRatio',value:rampRatio(r.run,r.rise)},{name:'SlabThickness',value:r.thickness}]}]}));
+  project.railings?.forEach(r=>add({globalId:r.id,entityType:'IfcRailing',name:r.id,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_RailingCommon',properties:[{name:'OverallHeight',value:r.height},{name:'ProfileWidth',value:r.profileWidth},{name:'PostSpacing',value:r.postSpacing},{name:'Length',value:Math.hypot(r.end.x-r.start.x,r.end.y-r.start.y)}]}]}));
+  project.roofs?.forEach(r=>add({globalId:r.id,entityType:'IfcRoof',name:r.name,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_RoofCommon',properties:[{name:'PitchAngle',value:r.pitchDegrees},{name:'SlopeDirection',value:r.slopeDirection},{name:'Thickness',value:r.thickness},{name:'PlanArea',value:r.polygon.length>=3?roofArea(r.polygon):0}]}]}));
+  return {format:'IFC4-DRAFT-MAPPING',projectId:project.id,projectName:project.name,storeys,elements,relationships,warnings};
+}
+
+/** IFC STEP string literal escaping (apostrophes doubled; control characters removed). */
+function stepString(value:string):string { return "'" + value.replace(/[\u0000-\u001F\u007F]/g,' ').replace(/'/g,"''") + "'"; }
+function stepGuid(value:string,index:number):string {
+  // IFC GlobalId is a 22-character base-64 value. Stable hashing supports native IDs
+  // that are not UUIDs too; two independent 64-bit lanes reduce accidental collisions.
+  const alphabet='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
+  let a=0xcbf29ce484222325n,b=0x84222325cbf29ce4n;
+  for(const ch of value){const c=BigInt(ch.codePointAt(0)!);a=((a^c)*0x100000001b3n)&0xffffffffffffffffn;b=((b^(c+BigInt(index)))*0x100000001b3n)&0xffffffffffffffffn;}
+  let n=(a<<64n)|b,out='';for(let i=0;i<22;i++){out=alphabet[Number(n&63n)]+out;n>>=6n;}
+  return out;
+}
+function roofArea(p:{x:number;y:number}[]):number{let a=0;for(let i=0;i<p.length;i++){const q=p[i],r=p[(i+1)%p.length];a+=q.x*r.y-r.x*q.y;}return Math.abs(a)/2;}
+function rampRatio(run:number,rise:number):number{return rise>0?run/rise:0;}
+function stepValue(value:string|number|boolean):string {
+  if(typeof value==='boolean')return value?'.T.':'.F.';
+  if(typeof value==='number')return Number.isFinite(value)?String(value):'$';
+  return stepString(value);
+}
+
+/**
+ * Export a conservative IFC4 STEP semantic model. This first writer preserves
+ * spatial hierarchy, element types, host/containment relations and property values.
+ * It intentionally does not claim solid geometry or complete schema coverage yet.
+ */
+export function exportIfc4Step(project:Project):string {
+  const draft=buildIfcExchangeDraft(project),lines:string[]=[];
+  let next=1;const refs=new Map<string,number>();
+  const emit=(entity:string,args:string)=>{const id=next++;lines.push(`#${id}=${entity}(${args});`);return id;};
+  const guid=(id:string)=>stepString(stepGuid(id,0));
+  const origin=emit('IFCCARTESIANPOINT','(0.,0.,0.)'),zDir=emit('IFCDIRECTION','(0.,0.,1.)'),xDir=emit('IFCDIRECTION','(1.,0.,0.)');
+  const worldAxis=emit('IFCAXIS2PLACEMENT3D',`#${origin},#${zDir},#${xDir}`),context=emit('IFCGEOMETRICREPRESENTATIONCONTEXT',`$,'Model',3,1.E-5,#${worldAxis},import type { Project, BIMProperty } from '../model/types';
+
+export type IfcEntityType = 'IfcBuildingStorey' | 'IfcWall' | 'IfcOpeningElement' | 'IfcDoor' | 'IfcWindow' | 'IfcSpace' | 'IfcFurnishingElement' | 'IfcColumn' | 'IfcBeam' | 'IfcStairFlight' | 'IfcRamp' | 'IfcRailing' | 'IfcRoof';
+export interface IfcPropertySetDraft { name: string; properties: BIMProperty[]; }
+export interface IfcEntityDraft {
+  globalId: string; entityType: IfcEntityType; name: string; sourceId: string;
+  storeyId?: string; propertySets: IfcPropertySetDraft[];
+}
+export interface IfcExchangeDraft {
+  format: 'IFC4-DRAFT-MAPPING'; projectId: string; projectName: string;
+  storeys: IfcEntityDraft[]; elements: IfcEntityDraft[];
+  relationships: { type: 'IfcRelContainedInSpatialStructure' | 'IfcRelVoidsElement' | 'IfcRelFillsElement'; relatingId: string; relatedId: string }[];
+  warnings: string[];
+}
+export function buildIfcExchangeDraft(project: Project): IfcExchangeDraft {
+  const warnings: string[] = [];
+  const storeys: IfcEntityDraft[] = project.levels.map(level => ({globalId:level.id,entityType:'IfcBuildingStorey',name:level.name,sourceId:level.id,propertySets:[]}));
+  const elements: IfcEntityDraft[] = [], relationships: IfcExchangeDraft['relationships']=[];
+  const add=(entity:IfcEntityDraft)=>{elements.push(entity);if(entity.storeyId&&storeys.some(s=>s.sourceId===entity.storeyId))relationships.push({type:'IfcRelContainedInSpatialStructure',relatingId:entity.storeyId,relatedId:entity.globalId});else warnings.push(`Element "${entity.name}" has no resolvable storey relationship.`);};
+  project.walls.forEach(w=>add({globalId:w.id,entityType:'IfcWall',name:w.id,sourceId:w.id,storeyId:w.levelId,propertySets:[{name:'Pset_WallCommon',properties:[{name:'IsExternal',value:false},...(w.properties??[])]}]}));
+  project.openings.forEach(o=>{const type=o.kind==='door'?'IfcDoor':'IfcWindow',storeyId=project.walls.find(w=>w.id===o.wallId)?.levelId,voidId=o.id+'-void';add({globalId:voidId,entityType:'IfcOpeningElement',name:'Opening '+o.id,sourceId:voidId,storeyId,propertySets:[{name:'Pset_OpeningElementCommon',properties:[{name:'Width',value:o.width,unit:'project length'},{name:'Height',value:o.height,unit:'project length'},{name:'SillHeight',value:o.sill,unit:'project length'}]}]});add({globalId:o.id,entityType:type,name:o.id,sourceId:o.id,storeyId,propertySets:[{name:o.kind==='door'?'Pset_DoorCommon':'Pset_WindowCommon',properties:[{name:'Width',value:o.width,unit:'project length'},{name:'Height',value:o.height,unit:'project length'},{name:'SillHeight',value:o.sill,unit:'project length'}]}]});if(project.walls.some(w=>w.id===o.wallId)){relationships.push({type:'IfcRelVoidsElement',relatingId:o.wallId,relatedId:voidId});relationships.push({type:'IfcRelFillsElement',relatingId:voidId,relatedId:o.id});}else warnings.push(`Opening "${o.id}" has a missing host wall.`);});
+  project.rooms.forEach(r=>add({globalId:r.id,entityType:'IfcSpace',name:r.name,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_SpaceCommon',properties:[{name:'GrossFloorArea',value:r.area,unit:'project area'},...(r.properties??[])]}]}));
+  project.furniture.forEach(f=>add({globalId:f.id,entityType:'IfcFurnishingElement',name:f.kind,sourceId:f.id,storeyId:f.levelId,propertySets:[{name:'Pset_Furniture',properties:[{name:'OverallWidth',value:f.width},{name:'OverallDepth',value:f.depth},{name:'OverallHeight',value:f.height}]}]}));
+  project.columns?.forEach(c=>add({globalId:c.id,entityType:'IfcColumn',name:c.id,sourceId:c.id,storeyId:c.levelId,propertySets:[{name:'Pset_ColumnCommon',properties:[{name:'Shape',value:c.shape},{name:'Width',value:c.width},{name:'Depth',value:c.depth},{name:'Height',value:c.height}]}]}));
+  project.beams?.forEach(b=>add({globalId:b.id,entityType:'IfcBeam',name:b.id,sourceId:b.id,storeyId:b.levelId,propertySets:[{name:'Pset_BeamCommon',properties:[{name:'Span',value:Math.hypot(b.end.x-b.start.x,b.end.y-b.start.y)},{name:'Width',value:b.width},{name:'Depth',value:b.depth},{name:'ElevationOffset',value:b.elevationOffset}]}]}));
+  project.stairs?.forEach(st=>add({globalId:st.id,entityType:'IfcStairFlight',name:st.id,sourceId:st.id,storeyId:st.levelId,propertySets:[{name:'Pset_StairFlightCommon',properties:[{name:'OverallWidth',value:st.width},{name:'RunLength',value:st.run},{name:'TotalRise',value:st.rise},{name:'NumberOfRisers',value:st.risers},{name:'Rotation',value:st.rotation}]}]}));
+  project.ramps?.forEach(r=>add({globalId:r.id,entityType:'IfcRamp',name:r.id,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_RampCommon',properties:[{name:'OverallWidth',value:r.width},{name:'RunLength',value:r.run},{name:'TotalRise',value:r.rise},{name:'SlopeRatio',value:rampRatio(r.run,r.rise)},{name:'SlabThickness',value:r.thickness}]}]}));
+  project.railings?.forEach(r=>add({globalId:r.id,entityType:'IfcRailing',name:r.id,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_RailingCommon',properties:[{name:'OverallHeight',value:r.height},{name:'ProfileWidth',value:r.profileWidth},{name:'PostSpacing',value:r.postSpacing},{name:'Length',value:Math.hypot(r.end.x-r.start.x,r.end.y-r.start.y)}]}]}));
+  project.roofs?.forEach(r=>add({globalId:r.id,entityType:'IfcRoof',name:r.name,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_RoofCommon',properties:[{name:'PitchAngle',value:r.pitchDegrees},{name:'SlopeDirection',value:r.slopeDirection},{name:'Thickness',value:r.thickness},{name:'PlanArea',value:r.polygon.length>=3?roofArea(r.polygon):0}]}]}));
+  return {format:'IFC4-DRAFT-MAPPING',projectId:project.id,projectName:project.name,storeys,elements,relationships,warnings};
+}
+
+/** IFC STEP string literal escaping (apostrophes doubled; control characters removed). */
+function stepString(value:string):string { return "'" + value.replace(/[\u0000-\u001F\u007F]/g,' ').replace(/'/g,"''") + "'"; }
+function stepGuid(value:string,index:number):string {
+  // IFC GlobalId is a 22-character base-64 value. Stable hashing supports native IDs
+  // that are not UUIDs too; two independent 64-bit lanes reduce accidental collisions.
+  const alphabet='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
+  let a=0xcbf29ce484222325n,b=0x84222325cbf29ce4n;
+  for(const ch of value){const c=BigInt(ch.codePointAt(0)!);a=((a^c)*0x100000001b3n)&0xffffffffffffffffn;b=((b^(c+BigInt(index)))*0x100000001b3n)&0xffffffffffffffffn;}
+  let n=(a<<64n)|b,out='';for(let i=0;i<22;i++){out=alphabet[Number(n&63n)]+out;n>>=6n;}
+  return out;
+}
+function roofArea(p:{x:number;y:number}[]):number{let a=0;for(let i=0;i<p.length;i++){const q=p[i],r=p[(i+1)%p.length];a+=q.x*r.y-r.x*q.y;}return Math.abs(a)/2;}
+function rampRatio(run:number,rise:number):number{return rise>0?run/rise:0;}
+function stepValue(value:string|number|boolean):string {
+  if(typeof value==='boolean')return value?'.T.':'.F.';
+  if(typeof value==='number')return Number.isFinite(value)?String(value):'$';
+  return stepString(value);
+}
+
+/**
+ * Export a conservative IFC4 STEP semantic model. This first writer preserves
+ * spatial hierarchy, element types, host/containment relations and property values.
+ * It intentionally does not claim solid geometry or complete schema coverage yet.
+ */
+export function exportIfc4Step(project:Project):string {
+  const draft=buildIfcExchangeDraft(project),lines:string[]=[];
+  let next=1;const refs=new Map<string,number>();
+  const emit=(entity:string,args:string)=>{const id=next++;lines.push(`#${id}=${entity}(${args});`);return id;};
+  const guid=(id:string)=>stepString(stepGuid(id,0));
+),bodyContext=emit('IFCGEOMETRICREPRESENTATIONSUBCONTEXT',`);
   const lengthUnit=emit('IFCSIUNIT','*,.LENGTHUNIT.,$,.METRE.'),areaUnit=emit('IFCSIUNIT','*,.AREAUNIT.,$,.SQUARE_METRE.'),volumeUnit=emit('IFCSIUNIT','*,.VOLUMEUNIT.,$,.CUBIC_METRE.'),unitAssignment=emit('IFCUNITASSIGNMENT',`(#${lengthUnit},#${areaUnit},#${volumeUnit})`);
   const projectRef=emit('IFCPROJECT',`${guid(project.id)},$,${stepString(project.name)},$,$,$,$,(#${context}),#${unitAssignment}`);
   const worldPlacement=emit('IFCLOCALPLACEMENT',`$,#${worldAxis}`),sitePlacement=emit('IFCLOCALPLACEMENT',`#${worldPlacement},#${worldAxis}`),buildingPlacement=emit('IFCLOCALPLACEMENT',`#${sitePlacement},#${worldAxis}`);
