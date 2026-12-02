@@ -2,11 +2,11 @@
   import { onMount } from 'svelte';
   import * as THREE from 'three';
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-  import type { Wall, Opening, Furniture, MaterialFinish, Level, FloorSlab, Column, Beam, Stair, Ramp, Railing, Roof } from '$lib/model/types';
+  import type { Wall, Opening, Furniture, MaterialFinish, Level, FloorSlab, Column, Beam, Stair, Ramp, Railing, Roof, MEPDevice, MEPRun } from '$lib/model/types';
   import { roofElevationAt } from '$lib/geometry/roofs';
   import { buildMultiPlaneRoof } from '$lib/geometry/multi-plane-roofs';
 
-  let { walls = [], openings = [], furniture = [], finishes = [], levels = [], slabs = [], columns = [], beams = [], stairs = [], ramps = [], railings = [], roofs = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[]; finishes: MaterialFinish[]; levels:Level[]; slabs:FloorSlab[]; columns:Column[]; beams:Beam[]; stairs:Stair[]; ramps:Ramp[]; railings:Railing[]; roofs:Roof[] } = $props();
+  let { walls = [], openings = [], furniture = [], finishes = [], levels = [], slabs = [], columns = [], beams = [], stairs = [], ramps = [], railings = [], roofs = [], mepDevices = [], mepRuns = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[]; finishes: MaterialFinish[]; levels:Level[]; slabs:FloorSlab[]; columns:Column[]; beams:Beam[]; stairs:Stair[]; ramps:Ramp[]; railings:Railing[]; roofs:Roof[]; mepDevices:MEPDevice[]; mepRuns:MEPRun[] } = $props();
   let host: HTMLDivElement;
   let scene: THREE.Scene;
   let camera: THREE.PerspectiveCamera;
@@ -21,6 +21,41 @@
   let rampGroup: THREE.Group;
   let railingGroup: THREE.Group;
   let roofGroup: THREE.Group;
+  let mepGroup: THREE.Group;
+
+  function rebuildMep() {
+    if(!mepGroup)return;
+    mepGroup.traverse((o:THREE.Object3D)=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach((m:THREE.Material)=>m.dispose());}});
+    mepGroup.clear();
+    const colors:Record<string,number>={hvac:0x76a7b8,plumbing:0x5a9bb4,electrical:0xcaa66d,'fire-protection':0xc96f65,lighting:0xd8c782,data:0x8c83b5};
+    for(const device of mepDevices){
+      if(device.width<=0||device.depth<=0||device.height<=0)continue;
+      const level=levels.find(item=>item.id===device.levelId)?.elevation??0;
+      const geometry=new THREE.BoxGeometry(device.width,device.height,device.depth);
+      const material=new THREE.MeshStandardMaterial({color:colors[device.system]??0x8e9ba0,roughness:.72,transparent:true,opacity:.88});
+      const mesh=new THREE.Mesh(geometry,material);mesh.position.set(device.position.x,level+device.elevation+device.height/2,-device.position.y);
+      mesh.rotation.y=-device.rotation;mesh.castShadow=true;mesh.receiveShadow=true;mesh.name=device.id;mepGroup.add(mesh);
+    }
+    for(const run of mepRuns){
+      const dx=run.end.x-run.start.x,dy=run.end.y-run.start.y,length=Math.hypot(dx,dy);
+      if(length<=1e-6||run.width<=0||run.height<=0)continue;
+      const level=levels.find(item=>item.id===run.levelId)?.elevation??0;
+      const center={x:(run.start.x+run.end.x)/2,y:(run.start.y+run.end.y)/2};
+      const material=new THREE.MeshStandardMaterial({color:colors[run.system]??0x8e9ba0,roughness:.65});
+      let mesh:THREE.Mesh;
+      if(run.kind==='pipe'&&run.diameter&&run.diameter>0){
+        const geometry=new THREE.CylinderGeometry(run.diameter/2,run.diameter/2,length,16);
+        mesh=new THREE.Mesh(geometry,material);
+        const direction=new THREE.Vector3(dx,0,-dy).normalize();
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction);
+      }else{
+        const geometry=new THREE.BoxGeometry(length,run.height,run.width);
+        mesh=new THREE.Mesh(geometry,material);mesh.rotation.y=Math.atan2(dy,dx);
+      }
+      mesh.position.set(center.x,level+run.elevation+run.height/2,-center.y);
+      mesh.castShadow=true;mesh.receiveShadow=true;mesh.name=run.id;mepGroup.add(mesh);
+    }
+  }
 
   function rebuildWalls() {
     if (!wallGroup) return;
@@ -211,6 +246,7 @@
     rampGroup=new THREE.Group();scene.add(rampGroup);rebuildRamps();
     railingGroup=new THREE.Group();scene.add(railingGroup);rebuildRailings();
     roofGroup=new THREE.Group();scene.add(roofGroup);rebuildRoofs();
+    mepGroup=new THREE.Group();scene.add(mepGroup);rebuildMep();
     controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=0.07;controls.target.set(0,1,0);
     const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};
     const observer=new ResizeObserver(resize);observer.observe(host);resize();
@@ -226,6 +262,7 @@
   $effect(() => { ramps; levels; finishes; if(rampGroup) rebuildRamps(); });
   $effect(() => { railings; levels; finishes; if(railingGroup) rebuildRailings(); });
   $effect(() => { roofs; levels; finishes; if(roofGroup) rebuildRoofs(); });
+  $effect(() => { mepDevices; mepRuns; levels; if(mepGroup) rebuildMep(); });
 </script>
 <div class="viewport" bind:this={host} aria-label="Interactive 3D building model">
   {#if walls.length===0}<div class="hint">3D MODEL · Add walls in Floor Plan to build the model</div>{:else}<div class="count">{walls.length} WALLS · {openings.length} OPENINGS · {columns.length} COLUMNS · {beams.length} BEAMS · {stairs.length} STAIRS · {ramps.length} RAMPS · {railings.length} RAILINGS · {roofs.length} ROOFS · {furniture.length} FURNITURE · ORBIT / PAN / ZOOM</div>{/if}
