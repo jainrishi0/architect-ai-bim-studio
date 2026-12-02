@@ -4,13 +4,14 @@
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
   import type { Wall, Opening } from '$lib/model/types';
 
-  let { walls = [], openings = [] }: { walls: Wall[]; openings: Opening[] } = $props();
+  let { walls = [], openings = [], furniture = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[] } = $props();
   let host: HTMLDivElement;
   let scene: THREE.Scene;
   let camera: THREE.PerspectiveCamera;
   let renderer: THREE.WebGLRenderer;
   let controls: OrbitControls;
   let wallGroup: THREE.Group;
+  let furnitureGroup: THREE.Group;
 
   function rebuildWalls() {
     if (!wallGroup) return;
@@ -44,6 +45,22 @@
     }
   }
 
+  function rebuildFurniture() {
+    if (!furnitureGroup) return;
+    furnitureGroup.clear();
+    const material = (color:number) => new THREE.MeshStandardMaterial({color,roughness:.75});
+    const part = (g:THREE.Group,x:number,y:number,z:number,w:number,h:number,d:number,color:number) => {
+      const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);
+    };
+    for(const item of furniture){
+      const g=new THREE.Group();g.position.set(item.position.x,0,-item.position.y);g.rotation.y=-item.rotation;furnitureGroup.add(g);
+      const w=item.width,d=item.depth,h=item.height;
+      if(item.kind==='sofa'){part(g,0,.18,0,w,.36,d*.92,0x77695c);part(g,0,.43,d*.32,w,.5,d*.22,0x62564c);part(g,-w*.43,.38,0,.14,.45,d*.9,0x51483f);part(g,w*.43,.38,0,.14,.45,d*.9,0x51483f);}
+      else if(item.kind==='bed'){part(g,0,.18,0,w,.32,d,0x705d4b);part(g,0,.37,0,w*.94,.12,d*.91,0xd5cbb9);part(g,0,h*.55,-d*.46,w,.75,.1,0x594c40);part(g,-w*.25,.49,-d*.28,w*.35,.12,.25,0xe7dfd2);part(g,w*.25,.49,-d*.28,w*.35,.12,.25,0xe7dfd2);}
+      else if(item.kind==='dining-table'||item.kind==='desk'){part(g,0,h-.08,0,w,.16,d,0x9b7956);for(const sx of [-1,1])for(const sz of [-1,1])part(g,sx*w*.42,h/2,sz*d*.38,.07,h-.16,.07,0x5c5145);}
+      else {part(g,0,h/2,0,w,h,d,0x8a8174);part(g,0,h*.52,d/2+.012,w*.48,.02,.02,0x4f4942);part(g,0,h*.52,d/2+.012,.025,.04,.025,0xc9a66b);}
+    }
+  }
   onMount(()=>{
     scene=new THREE.Scene();scene.background=new THREE.Color('#14151a');
     camera=new THREE.PerspectiveCamera(45,1,0.1,1000);camera.position.set(9,8,11);
@@ -56,6 +73,7 @@
     const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:0x202127,roughness:0.95}));
     floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
     wallGroup=new THREE.Group();scene.add(wallGroup);rebuildWalls();
+    furnitureGroup=new THREE.Group();scene.add(furnitureGroup);rebuildFurniture();
     controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=0.07;controls.target.set(0,1,0);
     const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};
     const observer=new ResizeObserver(resize);observer.observe(host);resize();
@@ -63,9 +81,10 @@
     return ()=>{cancelAnimationFrame(frame);observer.disconnect();controls.dispose();renderer.dispose();renderer.domElement.remove();scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose());}});};
   });
   $: if(wallGroup) rebuildWalls();
+  $: if(furnitureGroup) rebuildFurniture();
 </script>
 <div class="viewport" bind:this={host} aria-label="Interactive 3D building model">
-  {#if walls.length===0}<div class="hint">3D MODEL · Add walls in Floor Plan to build the model</div>{:else}<div class="count">{walls.length} WALLS · {openings.length} OPENINGS · ORBIT / PAN / ZOOM</div>{/if}
+  {#if walls.length===0}<div class="hint">3D MODEL · Add walls in Floor Plan to build the model</div>{:else}<div class="count">{walls.length} WALLS · {openings.length} OPENINGS · {furniture.length} FURNITURE · ORBIT / PAN / ZOOM</div>{/if}
 </div>
 <style>
 .viewport{position:absolute;inset:0;overflow:hidden;background:#14151a}
