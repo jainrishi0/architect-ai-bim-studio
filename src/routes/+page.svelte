@@ -6,12 +6,13 @@
   import { buildWallFinishTakeoff } from '$lib/geometry/finishes';
   import { buildRoomFinishTakeoff } from '$lib/geometry/room-finishes';
   import { distance, snapPoint } from '$lib/geometry/measure';
+  import { dimensionLinePoints, measuredDimension } from '$lib/documentation/dimensions';
   import { validateProject } from '$lib/model/validate';
   import { migrateProjectData } from '$lib/model/migrations';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
 
-  type Tool = 'select' | 'wall' | 'opening' | 'room' | 'furniture';
+  type Tool = 'select' | 'wall' | 'opening' | 'room' | 'furniture' | 'dimension';
   let project = createEmptyProject('Untitled interior');
   let tool: Tool = 'wall';
   let walls: Wall[] = [];
@@ -19,6 +20,7 @@
   let rooms: Room[] = [];
   let furniture: Furniture[] = [];
   let finishes: MaterialFinish[] = [];
+  let dimensions = project.dimensions ?? [];
   let furnitureKind: FurnitureKind = 'sofa';
   let openingKind: 'door' | 'window' = 'door';
   let selectedId: string | null = null;
@@ -27,7 +29,7 @@
   let snap = true;
   let grid = true;
   let zoom = 100;
-  type Snapshot = { walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture: Furniture[]; finishes: MaterialFinish[] };
+  type Snapshot = { walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture: Furniture[]; finishes: MaterialFinish[]; dimensions: typeof dimensions };
   let undoStack: Snapshot[] = [];
   let hydrated = false;
 
@@ -37,7 +39,7 @@
       if (saved) {
         const data = migrateProjectData(JSON.parse(saved));
         if (data) {
-          project = data; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; furniture = Array.isArray(data.furniture) ? data.furniture : []; finishes = Array.isArray(data.finishes) ? data.finishes : []; project.rooms = rooms; project.furniture = furniture; project.finishes = finishes; status = 'Project restored · schema-v1 fields normalized';
+          project = data; dimensions = data.dimensions ?? []; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; furniture = Array.isArray(data.furniture) ? data.furniture : []; finishes = Array.isArray(data.finishes) ? data.finishes : []; project.rooms = rooms; project.furniture = furniture; project.finishes = finishes; status = 'Project restored · schema-v1 fields normalized';
         } else { status = 'Saved project format is unsupported or malformed'; }
       }
     } catch { status = 'Autosave could not be read; starting a fresh project'; }
@@ -45,7 +47,7 @@
   });
 
   $: if (hydrated) {
-    try { localStorage.setItem('architect-ai-bim-project-v1', JSON.stringify({ ...project, walls, openings, rooms, furniture, finishes, updatedAt: new Date().toISOString() })); }
+    try { localStorage.setItem('architect-ai-bim-project-v1', JSON.stringify({ ...project, walls, openings, rooms, furniture, finishes, dimensions, updatedAt: new Date().toISOString() })); }
     catch { /* Storage may be disabled or full; manual export remains available. */ }
   }
   let status = 'Click once to start a wall, then click to finish';
@@ -61,7 +63,7 @@
     return snap ? snapPoint(raw, 0.25) : raw;
   }
   function saveUndo() {
-    undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture),finishes:structuredClone(finishes)}];
+    undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture),finishes:structuredClone(finishes),dimensions:structuredClone(dimensions)}];
     if(undoStack.length>80) undoStack=undoStack.slice(-80);
   }
   function pointInPolygon(point:Point2D, polygon:Point2D[]):boolean {
@@ -162,6 +164,9 @@
         selectedId = walls[walls.length - 1].id;
         status = `Wall added · ${(distance(walls[walls.length - 1].start, walls[walls.length - 1].end)).toFixed(2)} m`;
       }
+    } else if (tool === 'dimension') {
+      if (!firstPoint) { firstPoint = point; status = 'Dimension: select second point · Esc cancels'; }
+      else { if (distance(firstPoint,point)<0.001) { status='Dimension points too close'; return; } saveUndo(); dimensions=[...dimensions,{id:crypto.randomUUID(),start:firstPoint,end:point,offset:0.3,levelId:project.levels[0].id,type:'aligned',precision:2}]; project.dimensions=dimensions; firstPoint=null; status='Aligned dimension placed · '+distance(dimensions[dimensions.length-1].start,dimensions[dimensions.length-1].end).toFixed(2)+' m'; }
     } else {
       const hitFurniture=[...furniture].reverse().find(item=>pointInPolygon(point,furnitureFootprint(item)));
       if(hitFurniture){selectedId=hitFurniture.id;tool='select';status=FURNITURE_CATALOG[hitFurniture.kind].name+' selected · Q/E rotate · Delete remove';return;}
@@ -186,13 +191,13 @@
   function undo() {
     if (!undoStack.length) return;
     const previous=undoStack[undoStack.length-1];undoStack=undoStack.slice(0,-1);
-    walls=previous.walls;openings=previous.openings;rooms=previous.rooms;furniture=previous.furniture;finishes=previous.finishes;project.rooms=rooms;project.furniture=furniture;project.finishes=finishes;selectedId=null;status='Undo complete';
+    walls=previous.walls;openings=previous.openings;rooms=previous.rooms;furniture=previous.furniture;finishes=previous.finishes;dimensions=previous.dimensions;project.dimensions=dimensions;project.rooms=rooms;project.furniture=furniture;project.finishes=finishes;selectedId=null;status='Undo complete';
   }
   function newProject() {
-    saveUndo();project = createEmptyProject('Untitled interior'); walls = []; openings = []; rooms = []; furniture = []; finishes=[]; project.rooms = []; project.furniture = []; project.finishes=[]; firstPoint = null; selectedId = null; status = 'New project created';
+    saveUndo();project = createEmptyProject('Untitled interior'); walls = []; openings = []; rooms = []; furniture = []; finishes=[]; dimensions=[]; project.dimensions=[]; project.rooms = []; project.furniture = []; project.finishes=[]; firstPoint = null; selectedId = null; status = 'New project created';
   }
   function exportProject() {
-    const payload = { ...project, walls, openings, rooms, furniture, finishes, updatedAt: new Date().toISOString() };
+    const payload = { ...project, walls, openings, rooms, furniture, finishes, dimensions, updatedAt: new Date().toISOString() };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = 'architect-ai-project.json'; a.click(); URL.revokeObjectURL(url);
@@ -202,6 +207,7 @@
     if (event.key.toLowerCase() === 'w') { tool = 'wall'; firstPoint = null; status = 'Wall tool active'; }
     if (event.key.toLowerCase() === 'o') { tool='opening'; firstPoint=null; status='Click a wall to place opening'; }
     if (event.key.toLowerCase() === 'r') { detectRoomBoundaries(); }
+    if (event.key.toLowerCase() === 'd') { tool='dimension'; firstPoint=null; status='Dimension tool active · click two points'; }
     if (event.key.toLowerCase() === 'f') { tool='furniture'; firstPoint=null; status='Choose furniture preset, then click to place'; }
     if(event.key.toLowerCase()==='q')rotateSelectedFurniture(-Math.PI/12);
     if(event.key.toLowerCase()==='e')rotateSelectedFurniture(Math.PI/12);
@@ -212,6 +218,7 @@
   }
   $: wallLength = selectedId ? (walls.find(w => w.id === selectedId) ? distance(walls.find(w => w.id === selectedId)!.start, walls.find(w => w.id === selectedId)!.end) : 0) : 0;
   $: wallSvg = walls.map(w => ({ ...w, a: worldToSvg(w.start), b: worldToSvg(w.end) }));
+  $: dimensionSvg = dimensions.map(d => ({ ...d, a: worldToSvg(d.start), b: worldToSvg(d.end), line: dimensionLinePoints(d), label: measuredDimension(d).toFixed(d.precision ?? 2) }));
   $: ghostStart = firstPoint ? worldToSvg(firstPoint) : null;
   $: ghostEnd = cursor ? worldToSvg(cursor) : null;
 </script>
@@ -236,6 +243,7 @@
       <button class:active={tool === 'select'} class="tool" onclick={() => { tool = 'select'; firstPoint = null; status = 'Select a wall'; }}><span class="tool-icon">↖</span><span><b>Select</b><small>Inspect model elements</small></span><kbd>V</kbd></button>
       <button class:active={tool === 'wall'} class="tool" onclick={() => { tool = 'wall'; selectedId = null; status = 'Click start point, then endpoint'; }}><span class="tool-icon">╱</span><span><b>Wall</b><small>Draw measured walls</small></span><kbd>W</kbd></button>
       <button class:active={tool === 'opening'} class="tool" onclick={() => {tool='opening';firstPoint=null;status='Click a wall to place opening';}}><span class="tool-icon">▱</span><span><b>Opening</b><small>Place doors & windows</small></span><kbd>O</kbd></button><div class="opening-pick"><button class:chosen={openingKind==='door'} onclick={()=>openingKind='door'}>Door</button><button class:chosen={openingKind==='window'} onclick={()=>openingKind='window'}>Window</button></div>
+      <button class:active={tool === 'dimension'} class="tool" onclick={()=>{tool='dimension';firstPoint=null;status='Dimension tool · click two points';}}><span class="tool-icon">↔</span><span><b>Dimension</b><small>Place aligned measurement</small></span><kbd>D</kbd></button>
       <button class:active={tool === 'room'} class="tool" onclick={detectRoomBoundaries}><span class="tool-icon">▦</span><span><b>Rooms</b><small>Detect enclosed spaces</small></span><kbd>R</kbd></button>
       <div class="panel-title settings-title">FURNITURE PRESETS</div>
       <div class="furniture-pick">
@@ -277,6 +285,15 @@
             {@const centroid = worldToSvg({x:room.polygon.reduce((s,p)=>s+p.x,0)/room.polygon.length,y:room.polygon.reduce((s,p)=>s+p.y,0)/room.polygon.length})}
             <text x={centroid.x} y={centroid.y} fill="#e0c18a" font-size="13" text-anchor="middle" pointer-events="none">{room.name}</text>
             <text x={centroid.x} y={centroid.y+16} fill="#b7a17e" font-size="10" text-anchor="middle" pointer-events="none">{room.area.toFixed(2)} m²</text>
+          {/each}
+          {#each dimensionSvg as dimension (dimension.id)}
+            {@const da=worldToSvg(dimension.line.start)}{@const db=worldToSvg(dimension.line.end)}
+            <line x1={dimension.a.x} y1={dimension.a.y} x2={da.x} y2={da.y} stroke="#9ba7a5" stroke-width="1" stroke-dasharray="3 3" pointer-events="none"/>
+            <line x1={dimension.b.x} y1={dimension.b.y} x2={db.x} y2={db.y} stroke="#9ba7a5" stroke-width="1" stroke-dasharray="3 3" pointer-events="none"/>
+            <line x1={da.x} y1={da.y} x2={db.x} y2={db.y} stroke="#9ba7a5" stroke-width="1.4" pointer-events="none"/>
+            <line x1={da.x-4} y1={da.y-4} x2={da.x+4} y2={da.y+4} stroke="#9ba7a5" stroke-width="1.5" pointer-events="none"/>
+            <line x1={db.x-4} y1={db.y-4} x2={db.x+4} y2={db.y+4} stroke="#9ba7a5" stroke-width="1.5" pointer-events="none"/>
+            <text x={(da.x+db.x)/2} y={(da.y+db.y)/2-6} fill="#c7d2ce" font-size="12" text-anchor="middle" stroke="#14151a" stroke-width="3" paint-order="stroke" pointer-events="none">{dimension.label} m</text>
           {/each}
           {#each wallSvg as wall (wall.id)}
             <line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke={selectedId === wall.id ? '#e4bd7d' : (finishes.find(f=>f.id===wall.finishId)?.colorHex ?? '#d9d6ce')} stroke-width={Math.max(wall.thickness * zoom, 7)} stroke-linecap="square" />
