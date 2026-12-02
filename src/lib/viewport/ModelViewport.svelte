@@ -2,9 +2,10 @@
   import { onMount } from 'svelte';
   import * as THREE from 'three';
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-  import type { Wall, Opening, Furniture, MaterialFinish, Level, FloorSlab, Column, Beam, Stair, Ramp, Railing } from '$lib/model/types';
+  import type { Wall, Opening, Furniture, MaterialFinish, Level, FloorSlab, Column, Beam, Stair, Ramp, Railing, Roof } from '$lib/model/types';
+  import { roofElevationAt } from '$lib/geometry/roofs';
 
-  let { walls = [], openings = [], furniture = [], finishes = [], levels = [], slabs = [], columns = [], beams = [], stairs = [], ramps = [], railings = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[]; finishes: MaterialFinish[]; levels:Level[]; slabs:FloorSlab[]; columns:Column[]; beams:Beam[]; stairs:Stair[]; ramps:Ramp[]; railings:Railing[] } = $props();
+  let { walls = [], openings = [], furniture = [], finishes = [], levels = [], slabs = [], columns = [], beams = [], stairs = [], ramps = [], railings = [], roofs = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[]; finishes: MaterialFinish[]; levels:Level[]; slabs:FloorSlab[]; columns:Column[]; beams:Beam[]; stairs:Stair[]; ramps:Ramp[]; railings:Railing[]; roofs:Roof[] } = $props();
   let host: HTMLDivElement;
   let scene: THREE.Scene;
   let camera: THREE.PerspectiveCamera;
@@ -18,6 +19,7 @@
   let stairGroup: THREE.Group;
   let rampGroup: THREE.Group;
   let railingGroup: THREE.Group;
+  let roofGroup: THREE.Group;
 
   function rebuildWalls() {
     if (!wallGroup) return;
@@ -68,6 +70,15 @@
       const finish=finishes.find(item=>item.id===slab.finishId);
       const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:finish?.colorHex??0xb9b1a3,roughness:.85}));
       mesh.position.y=(levels.find(level=>level.id===slab.levelId)?.elevation??0)-slab.thickness;mesh.receiveShadow=true;mesh.castShadow=true;slabGroup.add(mesh);
+    }
+  }
+  function rebuildRoofs(){
+    if(!roofGroup)return;
+    roofGroup.traverse((o:THREE.Object3D)=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach((m:THREE.Material)=>m.dispose());}});roofGroup.clear();
+    for(const roof of roofs){if(roof.polygon.length<3||roof.thickness<=0)continue;const shape=new THREE.Shape();shape.moveTo(roof.polygon[0].x,roof.polygon[0].y);for(let i=1;i<roof.polygon.length;i++)shape.lineTo(roof.polygon[i].x,roof.polygon[i].y);shape.closePath();
+      const geometry=new THREE.ExtrudeGeometry(shape,{depth:roof.thickness,bevelEnabled:false,steps:1});geometry.rotateX(-Math.PI/2);const pos=geometry.attributes.position;
+      const level=levels.find(l=>l.id===roof.levelId)?.elevation??0;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i),extrusion=pos.getY(i),base=level+roofElevationAt(roof,{x,y:-z});pos.setY(i,base-(extrusion>0?roof.thickness:0));}geometry.computeVertexNormals();
+      const finish=finishes.find(f=>f.id===roof.finishId),mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:finish?.colorHex??0x8f8a7f,roughness:.8,side:THREE.DoubleSide}));mesh.castShadow=true;mesh.receiveShadow=true;roofGroup.add(mesh);
     }
   }
   function rebuildRailings(){
@@ -164,6 +175,7 @@
     stairGroup=new THREE.Group();scene.add(stairGroup);rebuildStairs();
     rampGroup=new THREE.Group();scene.add(rampGroup);rebuildRamps();
     railingGroup=new THREE.Group();scene.add(railingGroup);rebuildRailings();
+    roofGroup=new THREE.Group();scene.add(roofGroup);rebuildRoofs();
     controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=0.07;controls.target.set(0,1,0);
     const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};
     const observer=new ResizeObserver(resize);observer.observe(host);resize();
@@ -178,9 +190,10 @@
   $effect(() => { stairs; levels; finishes; if(stairGroup) rebuildStairs(); });
   $effect(() => { ramps; levels; finishes; if(rampGroup) rebuildRamps(); });
   $effect(() => { railings; levels; finishes; if(railingGroup) rebuildRailings(); });
+  $effect(() => { roofs; levels; finishes; if(roofGroup) rebuildRoofs(); });
 </script>
 <div class="viewport" bind:this={host} aria-label="Interactive 3D building model">
-  {#if walls.length===0}<div class="hint">3D MODEL · Add walls in Floor Plan to build the model</div>{:else}<div class="count">{walls.length} WALLS · {openings.length} OPENINGS · {columns.length} COLUMNS · {beams.length} BEAMS · {stairs.length} STAIRS · {ramps.length} RAMPS · {railings.length} RAILINGS · {furniture.length} FURNITURE · ORBIT / PAN / ZOOM</div>{/if}
+  {#if walls.length===0}<div class="hint">3D MODEL · Add walls in Floor Plan to build the model</div>{:else}<div class="count">{walls.length} WALLS · {openings.length} OPENINGS · {columns.length} COLUMNS · {beams.length} BEAMS · {stairs.length} STAIRS · {ramps.length} RAMPS · {railings.length} RAILINGS · {roofs.length} ROOFS · {furniture.length} FURNITURE · ORBIT / PAN / ZOOM</div>{/if}
 </div>
 <style>
 .viewport{position:absolute;inset:0;overflow:hidden;background:#14151a}
