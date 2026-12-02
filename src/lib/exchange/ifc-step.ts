@@ -1,4 +1,5 @@
 import type { Project, BIMProperty } from '../model/types';
+import { buildMultiPlaneRoof } from '../geometry/multi-plane-roofs';
 
 export type IfcEntityType = 'IfcBuildingStorey' | 'IfcWall' | 'IfcOpeningElement' | 'IfcDoor' | 'IfcWindow' | 'IfcSpace' | 'IfcFurnishingElement' | 'IfcColumn' | 'IfcBeam' | 'IfcStairFlight' | 'IfcRamp' | 'IfcRailing' | 'IfcRoof';
 export interface IfcPropertySetDraft { name: string; properties: BIMProperty[]; }
@@ -51,6 +52,98 @@ export function exportIfc4Step(project:Project):string{
  for(const w of project.walls){const dx=w.end.x-w.start.x,dy=w.end.y-w.start.y,len=Math.hypot(dx,dy),parent=storeyPlacementRefs.get(w.levelId);if(len<1e-7||!parent)continue;const p=emit('IFCCARTESIANPOINT','('+w.start.x+','+w.start.y+',0.)'),normal=emit('IFCDIRECTION','('+dy/len+','+(-dx/len)+',0.)'),direction=emit('IFCDIRECTION','('+dx/len+','+dy/len+',0.)'),axis=emit('IFCAXIS2PLACEMENT3D',ref(p)+','+ref(normal)+','+ref(direction)),placement=emit('IFCLOCALPLACEMENT',ref(parent)+','+ref(axis)),profile=rectangle(len,w.height,false),localAxis=emit('IFCAXIS2PLACEMENT3D',ref(origin)+','+ref(zDir)+','+ref(xDir)),shape=solid(profile,localAxis,w.thickness);geom.set(w.id,{placement,shape});}
  for(const c of project.columns??[]){const parent=storeyPlacementRefs.get(c.levelId);if(!parent||c.height<=0)continue;const p=emit('IFCCARTESIANPOINT','('+c.position.x+','+c.position.y+',0.)'),d=emit('IFCDIRECTION','('+Math.cos(c.rotation)+','+Math.sin(c.rotation)+',0.)'),axis=emit('IFCAXIS2PLACEMENT3D',ref(p)+','+ref(zDir)+','+ref(d)),placement=emit('IFCLOCALPLACEMENT',ref(parent)+','+ref(axis));let profile:number;if(c.shape==='circular'){const pp=emit('IFCCARTESIANPOINT','(0.,0.)'),pd=emit('IFCDIRECTION','(1.,0.)'),pa=emit('IFCAXIS2PLACEMENT2D',ref(pp)+','+ref(pd));profile=emit('IFCCIRCLEPROFILEDEF','.AREA.,$,'+ref(pa)+','+(c.width/2));}else profile=rectangle(c.width,c.depth,false);const localAxis=emit('IFCAXIS2PLACEMENT3D',ref(origin)+','+ref(zDir)+','+ref(xDir)),shape=solid(profile,localAxis,c.height);geom.set(c.id,{placement,shape});}
  for(const b of project.beams??[]){const dx=b.end.x-b.start.x,dy=b.end.y-b.start.y,len=Math.hypot(dx,dy),parent=storeyPlacementRefs.get(b.levelId);if(len<1e-7||!parent)continue;const p=emit('IFCCARTESIANPOINT','('+b.start.x+','+b.start.y+','+(b.elevationOffset)+')'),dir=emit('IFCDIRECTION','('+dx/len+','+dy/len+',0.)'),normal=emit('IFCDIRECTION','('+(-dy/len)+','+dx/len+',0.)'),axis=emit('IFCAXIS2PLACEMENT3D',ref(p)+','+ref(dir)+','+ref(normal)),placement=emit('IFCLOCALPLACEMENT',ref(parent)+','+ref(axis)),profile=rectangle(b.width,b.depth,true),localAxis=emit('IFCAXIS2PLACEMENT3D',ref(origin)+','+ref(zDir)+','+ref(xDir)),shape=solid(profile,localAxis,len);geom.set(b.id,{placement,shape});}
+ // Additional model-derived solids and roof tessellation. Coordinates are metres in IFC project axes.
+ const solidItem=(profile:number,axis:number,depth:number)=>{const d=emit('IFCDIRECTION','(0.,0.,1.)');return emit('IFCEXTRUDEDAREASOLID',ref(profile)+','+ref(axis)+','+ref(d)+','+depth);};
+ const shapeFromItems=(items:number[],representationType='SweptSolid')=>{const rep=emit('IFCSHAPEREPRESENTATION',ref(bodyContext)+",'Body','"+representationType+"',("+items.map(ref).join(',')+")");return emit('IFCPRODUCTDEFINITIONSHAPE','$,$,('+ref(rep)+')');};
+ const axisAt=(x:number,y:number,z:number,refDirection=xDir,axisDirection=zDir)=>{const p=emit('IFCCARTESIANPOINT','('+x+','+y+','+z+')');return emit('IFCAXIS2PLACEMENT3D',ref(p)+','+ref(axisDirection)+','+ref(refDirection));};
+ const placeAt=(parent:number,x:number,y:number,z:number,rotation=0)=>{const d=emit('IFCDIRECTION','('+Math.cos(rotation)+','+Math.sin(rotation)+',0.)'),axis=axisAt(x,y,z,d,zDir);return emit('IFCLOCALPLACEMENT',ref(parent)+','+ref(axis));};
+ const polygonCurve=(points:{x:number;y:number}[],originPoint:{x:number;y:number})=>{
+   const refs=points.map(p=>emit('IFCCARTESIANPOINT','('+(p.x-originPoint.x)+','+(p.y-originPoint.y)+')'));
+   refs.push(refs[0]);
+   return emit('IFCPOLYLINE','('+refs.map(ref).join(',')+')');
+ };
+ const polygonProfile=(outer:{x:number;y:number}[],holes:{x:number;y:number}[][]=[])=>{
+   if(outer.length<3)throw new Error('IFC polygon needs at least three points.');
+   const originPoint=outer[0],outerCurve=polygonCurve(outer,originPoint);
+   if(!holes.length)return emit('IFCARBITRARYCLOSEDPROFILEDEF','.AREA.,$,'+ref(outerCurve));
+   const inner=holes.filter(h=>h.length>=3).map(h=>ref(polygonCurve(h,originPoint)));
+   return emit('IFCARBITRARYPROFILEDEFWITHVOIDS','.AREA.,$,'+ref(outerCurve)+',('+inner.join(',')+')');
+ };
+ const boxItem=(x:number,y:number,z:number,width:number,depth:number,height:number)=>{
+   const profile=rectangle(width,depth,true),axis=axisAt(x,y,z);
+   return solidItem(profile,axis,height);
+ };
+ // Slabs are extruded from their polygon profile; void polygons remain explicit profile holes.
+ for(const slab of project.slabs??[]){
+   const parent=storeyPlacementRefs.get(slab.levelId);if(!parent||slab.polygon.length<3||slab.thickness<=0)continue;
+   try{const placement=placeAt(parent,slab.polygon[0].x,slab.polygon[0].y,0),profile=polygonProfile(slab.polygon,slab.holes??[]),item=solidItem(profile,axisAt(0,0,-slab.thickness),slab.thickness),shape=shapeFromItems([item]);geom.set(slab.id,{placement,shape});}catch(error){warnings.push('Slab '+slab.id+' solid geometry skipped: '+(error instanceof Error?error.message:'invalid profile'));}
+ }
+ // Space volumes use the room boundary and storey height as a preliminary volumetric envelope.
+ for(const room of project.rooms){
+   const parent=storeyPlacementRefs.get(room.levelId),level=project.levels.find(l=>l.id===room.levelId);if(!parent||room.polygon.length<3)continue;
+   try{const placement=placeAt(parent,room.polygon[0].x,room.polygon[0].y,0),profile=polygonProfile(room.polygon),item=solidItem(profile,axisAt(0,0,0),level?.height??3),shape=shapeFromItems([item]);geom.set(room.id,{placement,shape});}catch(error){warnings.push('Space '+room.id+' volume geometry skipped: '+(error instanceof Error?error.message:'invalid profile'));}
+ }
+ // Furniture is exported as a bounding-envelope solid; detailed carcass parts are a separate fabrication schedule.
+ for(const furniture of project.furniture){
+   const parent=storeyPlacementRefs.get(furniture.levelId);if(!parent||furniture.width<=0||furniture.depth<=0||furniture.height<=0)continue;
+   const placement=placeAt(parent,furniture.position.x,furniture.position.y,0,furniture.rotation),item=boxItem(0,0,0,furniture.width,furniture.depth,furniture.height),shape=shapeFromItems([item]);geom.set(furniture.id,{placement,shape});
+ }
+ // Straight stairs are decomposed into separate horizontal tread and vertical riser solids.
+ for(const stair of project.stairs??[]){
+   const parent=storeyPlacementRefs.get(stair.levelId);if(!parent||stair.run<=0||stair.rise<=0||stair.risers<1)continue;
+   const placement=placeAt(parent,stair.position.x,stair.position.y,0,stair.rotation),items:number[]=[],tread=stair.run/stair.risers,riser=stair.rise/stair.risers,board=Math.min(.08,Math.max(.04,riser*.35));
+   for(let i=0;i<stair.risers;i++){
+     items.push(boxItem((i+.5)*tread,0,(i+1)*riser-board/2,tread,stair.width,board));
+     if(i<stair.risers-1)items.push(boxItem((i+1)*tread-.025,0,i*riser+.025,.05,stair.width,Math.max(.02,riser-.05)));
+   }
+   geom.set(stair.id,{placement,shape:shapeFromItems(items)});
+ }
+ // Ramp uses a sloped local extrusion axis so its solid follows the run and rise.
+ for(const ramp of project.ramps??[]){
+   const parent=storeyPlacementRefs.get(ramp.levelId);if(!parent||ramp.run<=0||ramp.width<=0||ramp.thickness<=0)continue;
+   const angle=Math.atan2(ramp.rise,ramp.run),rot=ramp.rotation,axisX=emit('IFCDIRECTION','('+(-Math.sin(rot))+','+Math.cos(rot)+',0.)'),axisZ=emit('IFCDIRECTION','('+(Math.cos(rot)*Math.cos(angle))+','+(Math.sin(rot)*Math.cos(angle))+','+Math.sin(angle)+')');
+   const placement=placeAt(parent,ramp.position.x,ramp.position.y,0,rot),profile=rectangle(ramp.width,ramp.thickness,true),item=solidItem(profile,axisAt(0,0,0,axisX,axisZ),Math.hypot(ramp.run,ramp.rise)),shape=shapeFromItems([item]);geom.set(ramp.id,{placement,shape});
+ }
+ // Railing model is exported as posts plus top and intermediate rails within one product representation.
+ for(const railing of project.railings??[]){
+   const parent=storeyPlacementRefs.get(railing.levelId),dx=railing.end.x-railing.start.x,dy=railing.end.y-railing.start.y,len=Math.hypot(dx,dy);
+   if(!parent||len<1e-6||railing.profileWidth<=0||railing.height<=0)continue;
+   const placement=placeAt(parent,railing.start.x,railing.start.y,0,Math.atan2(dy,dx)),items:number[]=[],size=railing.profileWidth,posts=Math.max(2,Math.ceil(len/Math.max(size,railing.postSpacing))+1);
+   for(let i=0;i<posts;i++)items.push(boxItem(len*i/(posts-1),0,railing.baseOffset,size,size,railing.height));
+   for(const z of [railing.baseOffset+railing.height-size/2,railing.baseOffset+railing.height*.52])items.push(boxItem(len/2,0,z,len,size,size));
+   geom.set(railing.id,{placement,shape:shapeFromItems(items)});
+ }
+ // Hosted opening voids and door/window fills receive solids in the wall-local coordinate system.
+ for(const opening of project.openings){
+   const wall=project.walls.find(item=>item.id===opening.wallId),wallGeom=wall?geom.get(wall.id):undefined;
+   if(!wall||!wallGeom||opening.width<=0||opening.height<=0)continue;
+   const start=axisAt(opening.offset,opening.sill,-wall.thickness/2),voidPlacement=emit('IFCLOCALPLACEMENT',ref(wallGeom.placement)+','+ref(start));
+   const voidProfile=rectangle(opening.width,opening.height,false),voidItem=solidItem(voidProfile,axisAt(0,0,0),wall.thickness+.04),voidShape=shapeFromItems([voidItem]);geom.set(opening.id+'-void',{placement:voidPlacement,shape:voidShape});
+   const fillPlacement=emit('IFCLOCALPLACEMENT',ref(wallGeom.placement)+','+ref(start)),fillProfile=rectangle(opening.width,opening.height,false),fillItem=solidItem(fillProfile,axisAt(0,0,0),.04),fillShape=shapeFromItems([fillItem]);geom.set(opening.id,{placement:fillPlacement,shape:fillShape});
+ }
+ // Gable and hip roofs use IFC4 tessellated face sets for their independently generated sloped facets.
+ for(const roof of project.roofs??[]){
+   const parent=storeyPlacementRefs.get(roof.levelId);if(!parent||(roof.form!=='gable'&&roof.form!=='hip'))continue;
+   try{
+     const generated=buildMultiPlaneRoof({id:roof.id,outline:roof.polygon,form:roof.form,ridgeAxis:roof.ridgeAxis??'x',eaveElevation:roof.elevationOffset,pitchDegrees:roof.pitchDegrees,thickness:roof.thickness,overhang:roof.overhang??0});
+     const coordinates:number[][]=[],triangles:number[][]=[];
+     for(const plane of generated.planes){const base=coordinates.length;for(const point of plane.points)coordinates.push([point.x,point.y,point.z]);for(let i=1;i<plane.points.length-1;i++)triangles.push([base+1,base+i+1,base+i+2]);}
+     if(!triangles.length)continue;
+     const pointList=emit('IFCCARTESIANPOINTLIST3D','('+coordinates.map(point=>'('+point.join(',')+')').join(',')+')');
+     const faceSet=emit('IFCTRIANGULATEDFACESET',ref(pointList)+',$,.F.,('+triangles.map(face=>'('+face.join(',')+')').join(',')+'),
+ for(const e of draft.elements){const g=geom.get(e.sourceId),args=guid(e.sourceId)+',$,'+stepString(e.name)+',$,$,'+(g?ref(g.placement):'$')+','+(g?ref(g.shape):'$')+',$',id=emit(e.entityType.toUpperCase(),args);elementRefs.set(e.globalId,id);}
+ const grouped=new Map<string,number[]>();for(const e of draft.elements){const storey=storeyRefs.get(e.storeyId??''),item=elementRefs.get(e.globalId);if(storey&&item)grouped.set(e.storeyId!,[...(grouped.get(e.storeyId!)??[]),item]);}
+ for(const [level,items] of grouped)emit('IFCRELCONTAINEDINSPATIALSTRUCTURE',guid(project.id+'-contains-'+level)+',$,'+stepString('Storey elements')+',$,('+items.map(ref).join(',')+'),'+ref(storeyRefs.get(level)!));
+ for(const rel of draft.relationships){const a=elementRefs.get(rel.relatingId),b=elementRefs.get(rel.relatedId);if(!a||!b)continue;if(rel.type==='IfcRelVoidsElement')emit('IFCRELVOIDSELEMENT',guid(project.id+'-void-'+rel.relatedId)+',$,'+stepString('Hosted opening')+',$,'+ref(a)+','+ref(b));else if(rel.type==='IfcRelFillsElement')emit('IFCRELFILLSELEMENT',guid(project.id+'-fill-'+rel.relatedId)+',$,'+stepString('Opening fill')+',$,'+ref(a)+','+ref(b));}
+ for(const e of draft.elements)for(const set of e.propertySets){const props=set.properties.map(p=>emit('IFCPROPERTYSINGLEVALUE',stepString(p.name)+',$,'+valueStep(p.value)+',$')),pset=emit('IFCPROPERTYSET',guid(e.sourceId+'-'+set.name)+',$,'+stepString(set.name)+',$,('+props.map(ref).join(',')+')'),obj=elementRefs.get(e.globalId);if(obj)emit('IFCRELDEFINESBYPROPERTIES',guid(e.sourceId+'-pset-'+set.name)+',$,'+stepString('Element properties')+',$,('+ref(obj)+'),'+ref(pset));}
+ const header=['ISO-10303-21;','HEADER;',"FILE_DESCRIPTION(('Architect AI BIM Studio IFC4 exchange; wall/column/beam swept solids; remaining elements semantic only'),'2;1');","FILE_NAME("+stepString(project.name+'.ifc')+",'2026-12-02T00:00:00',('Architect AI BIM Studio'),('OpenAI'),'Architect AI BIM Studio','Architect AI BIM Studio','');","FILE_SCHEMA(('IFC4'));",'ENDSEC;','DATA;'];
+ return header.concat(lines,'ENDSEC;','END-ISO-10303-21;').join('\n');
+}
+);
+     const rep=emit('IFCSHAPEREPRESENTATION',ref(bodyContext)+",'Body','Tessellation',("+ref(faceSet)+")"),shape=emit('IFCPRODUCTDEFINITIONSHAPE','$,$,('+ref(rep)+')');
+     geom.set(roof.id,{placement:placeAt(parent,0,0,0),shape});
+   }catch(error){warnings.push('Roof '+roof.id+' tessellated geometry skipped: '+(error instanceof Error?error.message:'unsupported footprint'));}
+ }
  const elementRefs=new Map<string,number>();
  for(const e of draft.elements){const g=geom.get(e.sourceId),args=guid(e.sourceId)+',$,'+stepString(e.name)+',$,$,'+(g?ref(g.placement):'$')+','+(g?ref(g.shape):'$')+',$',id=emit(e.entityType.toUpperCase(),args);elementRefs.set(e.globalId,id);}
  const grouped=new Map<string,number[]>();for(const e of draft.elements){const storey=storeyRefs.get(e.storeyId??''),item=elementRefs.get(e.globalId);if(storey&&item)grouped.set(e.storeyId!,[...(grouped.get(e.storeyId!)??[]),item]);}
