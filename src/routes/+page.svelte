@@ -24,7 +24,7 @@
   let snap = true;
   let grid = true;
   let zoom = 100;
-  type Snapshot = { walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture: Furniture[] };
+  type Snapshot = { walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture: Furniture[]; finishes: MaterialFinish[] };
   let undoStack: Snapshot[] = [];
   let hydrated = false;
 
@@ -58,7 +58,7 @@
     return snap ? snapPoint(raw, 0.25) : raw;
   }
   function saveUndo() {
-    undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture)}];
+    undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture),finishes:structuredClone(finishes)}];
     if(undoStack.length>80) undoStack=undoStack.slice(-80);
   }
   function pointInPolygon(point:Point2D, polygon:Point2D[]):boolean {
@@ -90,12 +90,12 @@
   let finishDraftCost=0;
   function addFinishFromLibrary(){
     const name=finishDraftName.trim();if(!name){status='Enter a finish/material name first';return;}
-    const finish:MaterialFinish={id:crypto.randomUUID(),name,category:finishDraftCategory,colorHex:finishDraftColor,unit:finishDraftUnit,wastePercent:Math.max(0,finishDraftWaste),coveragePerUnit:Math.max(.001,finishDraftCoverage),unitCost:Math.max(0,finishDraftCost),currency:'INR',finish:'Specify finish',notes:'Created in project material library'};
+    saveUndo();const finish:MaterialFinish={id:crypto.randomUUID(),name,category:finishDraftCategory,colorHex:finishDraftColor,unit:finishDraftUnit,wastePercent:Math.max(0,finishDraftWaste),coveragePerUnit:Math.max(.001,finishDraftCoverage),unitCost:Math.max(0,finishDraftCost),currency:'INR',finish:'Specify finish',notes:'Created in project material library'};
     finishes=[...finishes,finish];project.finishes=finishes;finishDraftName='';status='Material added to project library';
   }
   function deleteFinish(id:string){
     if(walls.some(w=>w.finishId===id)){status='Finish is assigned to a wall. Clear assignments before deleting.';return;}
-    finishes=finishes.filter(f=>f.id!==id);project.finishes=finishes;status='Material removed from library';
+    saveUndo();finishes=finishes.filter(f=>f.id!==id);project.finishes=finishes;status='Material removed from library';
   }
   function exportFinishSchedule(){
     const rows=[['Finish','Category','Manufacturer','Product code','Net area m2','Order quantity','Unit','Waste %','Unit cost INR','Estimated cost INR'],...finishTakeoff.map(r=>[r.finish.name,r.finish.category,r.finish.manufacturer??'',r.finish.productCode??'',r.netArea.toFixed(2),r.orderQuantity.toFixed(2),r.unit,String(r.finish.wastePercent??0),String(r.finish.unitCost??''),r.estimatedCost==null?'':r.estimatedCost.toFixed(2)])];
@@ -103,7 +103,7 @@
     const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-finish-schedule.csv';a.click();URL.revokeObjectURL(url);status='Finish schedule CSV exported';
   }
   function createDefaultWallFinish() {
-    const finish: MaterialFinish = { id: crypto.randomUUID(), name: 'Warm mineral paint', category: 'wall', colorHex: '#e5dfd2', finish: 'Matte', unit: 'm²', wastePercent: 8, notes: 'Editable starter finish' };
+    saveUndo();const finish: MaterialFinish = { id: crypto.randomUUID(), name: 'Warm mineral paint', category: 'wall', colorHex: '#e5dfd2', finish: 'Matte', unit: 'm²', wastePercent: 8, notes: 'Editable starter finish' };
     finishes = [...finishes, finish]; project.finishes = finishes; status = 'Starter finish added to project library';
   }
   function assignWallFinish(finishId: string) {
@@ -171,10 +171,10 @@
   function undo() {
     if (!undoStack.length) return;
     const previous=undoStack[undoStack.length-1];undoStack=undoStack.slice(0,-1);
-    walls=previous.walls;openings=previous.openings;rooms=previous.rooms;furniture=previous.furniture;project.rooms=rooms;project.furniture=furniture;selectedId=null;status='Undo complete';
+    walls=previous.walls;openings=previous.openings;rooms=previous.rooms;furniture=previous.furniture;finishes=previous.finishes;project.rooms=rooms;project.furniture=furniture;project.finishes=finishes;selectedId=null;status='Undo complete';
   }
   function newProject() {
-    project = createEmptyProject('Untitled interior'); saveUndo(); walls = []; openings = []; rooms = []; furniture = []; project.rooms = []; project.furniture = []; firstPoint = null; selectedId = null; status = 'New project created';
+    saveUndo();project = createEmptyProject('Untitled interior'); walls = []; openings = []; rooms = []; furniture = []; finishes=[]; project.rooms = []; project.furniture = []; project.finishes=[]; firstPoint = null; selectedId = null; status = 'New project created';
   }
   function exportProject() {
     const payload = { ...project, walls, openings, rooms, furniture, finishes, updatedAt: new Date().toISOString() };
