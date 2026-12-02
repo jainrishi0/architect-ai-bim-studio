@@ -34,6 +34,13 @@ export function generateSectionSvg(project:Project,line:SectionLine):string {
  for(const slab of project.slabs??[]){const rings=[slab.polygon,...(slab.holes??[])],ts=[0,1,...rings.flatMap(ringCuts)].sort((a,b)=>a-b),level=project.levels.find(l=>l.id===slab.levelId)?.elevation??0;for(let i=0;i<ts.length-1;i++){const a=ts[i],b=ts[i+1];if(b-a<1e-7)continue;const t=(a+b)/2,p={x:line.start.x+vx*t,y:line.start.y+vy*t};if(!inside(p,slab.polygon)||(slab.holes??[]).some(h=>inside(p,h)))continue;out.push(`<rect x="${X(a*len)}" y="${Y(level)}" width="${(b-a)*len}" height="${Math.max(.01,slab.thickness)}" fill="#c5bcae" stroke="#635d53" stroke-width=".02"/>`);}}
 
  for(const level of project.levels){out.push(`<line x1="${X(0)}" y1="${Y(level.elevation)}" x2="${X(len)}" y2="${Y(level.elevation)}" stroke="#777" stroke-width=".018" stroke-dasharray=".12 .08"/><text x="${X(0)}" y="${Y(level.elevation)-.08}" font-size=".14" fill="#555">${esc(level.name)} ${formatLength(level.elevation,project.units,2)}</text>`);}
+ for(const railing of project.railings??[]){
+  const rx=railing.end.x-railing.start.x,ry=railing.end.y-railing.start.y,rlen=Math.hypot(rx,ry),ux=rx/(rlen||1),uy=ry/(rlen||1),dot=ux*vx/len+uy*vy/len,cross=ux*(line.start.y-railing.start.y)-uy*(line.start.x-railing.start.x);
+  if(rlen<1e-6||Math.abs(dot)<.9||Math.abs(cross)>railing.profileWidth/2)continue;
+  const level=project.levels.find(l=>l.id===railing.levelId)?.elevation??0,t0=((railing.start.x-line.start.x)*vx+(railing.start.y-line.start.y)*vy)/len,t1=t0+rlen*dot,base=level+railing.baseOffset;
+  for(const z of [base+railing.height,base+railing.height*.52])out.push(`<line x1="${X(t0)}" y1="${Y(z)}" x2="${X(t1)}" y2="${Y(z)}" stroke="#b79a6a" stroke-width=".045"/>`);
+  const n=Math.max(2,Math.ceil(rlen/railing.postSpacing)+1);for(let i=0;i<n;i++){const t=t0+(t1-t0)*i/(n-1);out.push(`<line x1="${X(t)}" y1="${Y(base)}" x2="${X(t)}" y2="${Y(base+railing.height)}" stroke="#8c744f" stroke-width=".035"/>`);}
+ }
  for(const ramp of project.ramps??[]){
   const sx=Math.cos(ramp.rotation),sy=Math.sin(ramp.rotation),cross=sx*(line.start.y-ramp.position.y)-sy*(line.start.x-ramp.position.x),dot=sx*vx/len+sy*vy/len;
   if(Math.abs(dot)<.9||Math.abs(cross)>ramp.width/2)continue;
