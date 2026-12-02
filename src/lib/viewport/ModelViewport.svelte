@@ -2,9 +2,9 @@
   import { onMount } from 'svelte';
   import * as THREE from 'three';
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-  import type { Wall, Opening, Furniture } from '$lib/model/types';
+  import type { Wall, Opening, Furniture, MaterialFinish } from '$lib/model/types';
 
-  let { walls = [], openings = [], furniture = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[] } = $props();
+  let { walls = [], openings = [], furniture = [], finishes = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[]; finishes: MaterialFinish[] } = $props();
   let host: HTMLDivElement;
   let scene: THREE.Scene;
   let camera: THREE.PerspectiveCamera;
@@ -20,7 +20,8 @@
     for (const wall of walls) {
       const dx=wall.end.x-wall.start.x, dz=wall.end.y-wall.start.y, length=Math.hypot(dx,dz);
       if (length<0.001) continue;
-      const material=new THREE.MeshStandardMaterial({color:0xd8d4ca,roughness:0.78});
+      const finish = finishes.find(item => item.id === wall.finishId);
+      const material=new THREE.MeshStandardMaterial({color:finish?.colorHex ?? 0xd8d4ca,roughness:finish?.finish?.toLowerCase().includes('gloss') ? 0.28 : 0.78});
       const cuts=openings.filter(o=>o.wallId===wall.id).map(o=>({
         a:Math.max(0,o.offset-o.width/2), b:Math.min(length,o.offset+o.width/2),
         sill:Math.max(0,o.sill), top:Math.min(wall.height,o.sill+o.height)
@@ -82,7 +83,7 @@
     let frame=0;const animate=()=>{frame=requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);};animate();
     return ()=>{cancelAnimationFrame(frame);observer.disconnect();controls.dispose();renderer.dispose();renderer.domElement.remove();scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose());}});};
   });
-  $: if(wallGroup) { walls; openings; rebuildWalls(); }
+  $: if(wallGroup) { walls; openings; finishes; rebuildWalls(); }
   $: if(furnitureGroup) { furniture; rebuildFurniture(); }
 </script>
 <div class="viewport" bind:this={host} aria-label="Interactive 3D building model">
