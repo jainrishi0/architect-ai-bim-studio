@@ -351,7 +351,7 @@
           <line x1="0" y1="360" x2="1200" y2="360" stroke="#6c4d3c" stroke-opacity=".55" stroke-width="1"/><line x1="600" y1="0" x2="600" y2="720" stroke="#4a6074" stroke-opacity=".5" stroke-width="1"/>
           <g transform="translate(600 360)"><text x="12" y="-10" fill="#a27d5c" font-size="10">X</text><text x="10" y="22" fill="#7593ac" font-size="10">Y</text></g>
           {#each visibleFurniture as item (item.id)}
-            {@const fp=furnitureFootprint(item).map(p=>worldToSvg(p))}
+            {@const fp=furnitureFootprint({...item,parameters:item.parameters??{}}).map(p=>worldToSvg(p))}
             <polygon points={fp.map(p=>p.x+','+p.y).join(' ')} fill="#8caeaa" fill-opacity=".24" stroke="#8caeaa" stroke-width="2" pointer-events="none" />
             {@const center=worldToSvg(item.position)}
             <text x={center.x} y={center.y+4} fill="#d3e3dc" font-size="10" text-anchor="middle" pointer-events="none">{FURNITURE_CATALOG[item.kind].name}</text>
