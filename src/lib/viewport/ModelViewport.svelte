@@ -76,7 +76,7 @@
     for(const railing of railings){
       const dx=railing.end.x-railing.start.x,dy=railing.end.y-railing.start.y,length=Math.hypot(dx,dy);if(length<1e-4)continue;
       const level=levels.find(l=>l.id===railing.levelId)?.elevation??0,finish=finishes.find(f=>f.id===railing.finishId),material=new THREE.MeshStandardMaterial({color:finish?.colorHex??0xc0a477,roughness:.55});
-      const run=new THREE.Group(),size=railing.profileWidth,posts=Math.max(2,Math.ceil(length/railing.postSpacing)+1;
+      const run=new THREE.Group(),size=railing.profileWidth,posts=Math.max(2,Math.ceil(length/railing.postSpacing)+1);
       for(let i=0;i<posts;i++){const x=length*i/(posts-1),post=new THREE.Mesh(new THREE.BoxGeometry(size,railing.height,size),material.clone());post.position.set(x,railing.baseOffset+railing.height/2,0);post.castShadow=true;run.add(post);}
       for(const z of [railing.height-size/2,railing.height*.52]){const rail=new THREE.Mesh(new THREE.BoxGeometry(length,size,size),material.clone());rail.position.set(length/2,railing.baseOffset+z,0);rail.castShadow=true;run.add(rail);}
       run.position.set(railing.start.x,level,-railing.start.y);run.rotation.y=Math.atan2(dy,dx);railingGroup.add(run);
