@@ -269,7 +269,7 @@
   $: wallLength = selectedId ? (walls.find(w => w.id === selectedId) ? distance(walls.find(w => w.id === selectedId)!.start, walls.find(w => w.id === selectedId)!.end) : 0) : 0;
   $: wallSvg = walls.map(w => ({ ...w, a: worldToSvg(w.start), b: worldToSvg(w.end) }));
   $: dimensionSvg = dimensions.map(d => ({ ...d, a: worldToSvg(d.start), b: worldToSvg(d.end), line: dimensionLinePoints(d), label: measuredDimension(d).toFixed(d.precision ?? 2) }));
-  $: gridSvg = grids.map(g => ({...g,a:worldToSvg(g.start),b:worldToSvg(g.end),label:gridLabelPosition(g)}));
+  $: gridSvg = grids.map(g => ({...g,a:worldToSvg(g.start),b:worldToSvg(g.end),label:worldToSvg(gridLabelPosition(g))}));
   $: ghostStart = firstPoint ? worldToSvg(firstPoint) : null;
   $: ghostEnd = cursor ? worldToSvg(cursor) : null;
 </script>
