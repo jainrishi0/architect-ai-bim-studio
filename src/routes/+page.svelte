@@ -12,6 +12,7 @@
   import { detectWallJunctions } from '$lib/geometry/wall-coordination';
   import { migrateProjectData } from '$lib/model/migrations';
   import { gridLabelPosition } from '$lib/geometry/grids';
+  import { snapToWallGeometry } from '$lib/geometry/snapping';
   import { formatLength } from '$lib/geometry/length-format';
   import { buildAssemblyTakeoff } from '$lib/geometry/assembly-takeoff';
   import { buildWallSchedule } from '$lib/geometry/wall-schedule';
@@ -80,7 +81,9 @@
   }
   function svgToWorld(p: Point2D): Point2D {
     const raw = { x: (p.x - 600) / zoom, y: (360 - p.y) / zoom };
-    return snap ? snapPoint(raw, 0.25) : raw;
+    if (!snap) return raw;
+    const modelSnap = snapToWallGeometry(raw, walls.filter(w => w.levelId === activeLevelId), 0.12);
+    return modelSnap ?? snapPoint(raw, 0.25);
   }
   function saveUndo() {
     undoStack=[...undoStack,{walls:structuredClone(walls),openings:structuredClone(openings),rooms:structuredClone(rooms),furniture:structuredClone(furniture),finishes:structuredClone(finishes),dimensions:structuredClone(dimensions),wallAssemblies:structuredClone(wallAssemblies),grids:structuredClone(grids),levels:structuredClone(project.levels),sheets:structuredClone(project.sheets??[])}];
