@@ -58,6 +58,7 @@
       const shape=new THREE.Shape();shape.moveTo(slab.polygon[0].x,-slab.polygon[0].y);
       for(let i=1;i<slab.polygon.length;i++)shape.lineTo(slab.polygon[i].x,-slab.polygon[i].y);
       shape.closePath();
+      for(const ring of slab.holes??[]){if(ring.length<3)continue;const hole=new THREE.Path();hole.moveTo(ring[0].x,-ring[0].y);for(let i=1;i<ring.length;i++)hole.lineTo(ring[i].x,-ring[i].y);hole.closePath();shape.holes.push(hole);}
       const geometry=new THREE.ExtrudeGeometry(shape,{depth:Math.max(.001,slab.thickness),bevelEnabled:false,steps:1});geometry.rotateX(-Math.PI/2);
       const finish=finishes.find(item=>item.id===slab.finishId);
       const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:finish?.colorHex??0xb9b1a3,roughness:.85}));
