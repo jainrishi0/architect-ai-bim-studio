@@ -18,6 +18,11 @@ describe('IFC STEP semantic export', () => {
     expect(out).toContain('ISO-10303-21;');
     expect(out).toContain("FILE_SCHEMA(('IFC4'))");
     expect(out).toContain('IFCWALL(');
+    expect(out).toContain('IFCGEOMETRICREPRESENTATIONCONTEXT(');
+    expect(out).toContain('IFCUNITASSIGNMENT(');
+    expect(out).toContain('IFCRECTANGLEPROFILEDEF(');
+    expect(out).toContain('IFCEXTRUDEDAREASOLID(');
+    expect(out).toContain('IFCPRODUCTDEFINITIONSHAPE(');
     expect(out).toContain('IFCDOOR(');
     expect(out).toContain('IFCCOLUMN(');
     expect(out).toContain('IFCBEAM(');
