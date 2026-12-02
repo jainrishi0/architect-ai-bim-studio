@@ -51,6 +51,13 @@ export function validateProject(project: Project): ModelIssue[] {
       issues.push({ code: 'OPENING_OUT_OF_HOST_BOUNDS', severity: 'error', elementId: opening.id, message: 'Opening dimensions or placement exceed its host wall.' });
     }
   });
+  project.slabs?.forEach((slab) => {
+    register(slab.id, 'Floor slab');
+    if (slab.polygon.length < 3 || slab.polygon.some(point=>!Number.isFinite(point.x)||!Number.isFinite(point.y)) ||
+        !Number.isFinite(slab.thickness)||slab.thickness<=0) issues.push({code:'INVALID_SLAB_GEOMETRY',severity:'error',elementId:slab.id,message:'Slab needs a finite polygon with at least three points and positive thickness.'});
+    if (!levelIds.has(slab.levelId)) issues.push({code:'MISSING_LEVEL',severity:'error',elementId:slab.id,message:'Slab references a level that does not exist.'});
+    if (slab.finishId&&!project.finishes.some(finish=>finish.id===slab.finishId)) issues.push({code:'UNKNOWN_SLAB_FINISH',severity:'warning',elementId:slab.id,message:'Slab finish is missing from the material library.'});
+  });
   project.rooms.forEach((room) => {
     register(room.id, 'Room');
     if (room.polygon.length < 3 || !Number.isFinite(room.area) || room.area <= 0) issues.push({ code: 'INVALID_ROOM_GEOMETRY', severity: 'warning', elementId: room.id, message: 'Room needs a valid polygon and positive area.' });
