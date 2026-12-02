@@ -32,10 +32,11 @@ export interface Opening {
   height: number;
   sill: number;
 }
-export type FurnitureKind = 'sofa' | 'bed' | 'dining-table' | 'wardrobe' | 'desk';
+export type FurnitureKind = 'sofa' | 'bed' | 'dining-table' | 'wardrobe' | 'desk' | 'armchair' | 'coffee-table' | 'side-table' | 'bookshelf' | 'tv-console' | 'vanity' | 'bench' | 'dining-chair' | 'nightstand' | 'kitchen-base' | 'kitchen-wall' | 'kitchen-island';
+export interface FurnitureParameters { seatHeight?:number; backHeight?:number; armHeight?:number; topThickness?:number; legHeight?:number; panelThickness?:number; doorCount?:number; drawerCount?:number; shelfCount?:number; finishColor?:string; upholsteryColor?:string; materialNote?:string; }
 export interface Furniture {
   id: string; kind: FurnitureKind; position: Point2D; rotation: number;
-  width: number; depth: number; height: number; levelId: string;
+  width: number; depth: number; height: number; levelId: string; parameters?: FurnitureParameters;
 }
 export interface Room {
   id: string;
