@@ -24,7 +24,7 @@
       const material = new THREE.MeshStandardMaterial({ color: 0xd8d4ca, roughness: 0.78 });
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set((wall.start.x + wall.end.x) / 2, wall.height / 2, -(wall.start.y + wall.end.y) / 2);
-      mesh.rotation.y = -Math.atan2(dz, dx);
+      mesh.rotation.y = Math.atan2(dz, dx);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       wallGroup.add(mesh);
