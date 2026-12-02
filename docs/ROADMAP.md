@@ -10,7 +10,7 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Add a pure project validation service for IDs, levels, wall geometry, hosted openings, rooms, furniture, and assembly references
 - [x] Add construction assembly thickness and quantity helpers
 - [x] Add schema-v1 compatibility normalization and legacy-project tests (future versioned migrations still pending)
-- [ ] Add assembly editor, layer reorder, thickness reconciliation, and wall-type assignment UI
+- [x] Add editable wall assembly library, layer creation/removal, wall assignment, and thickness reconciliation (layer reorder and bulk type schedules pending)
 - [x] Add live model issue panel with severity counts and element selection (safe automated repair actions still pending)
 - [ ] Define canonical internal units and enforce them at import boundaries
 
@@ -39,7 +39,7 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Expand furniture and millwork type/parameter domain
 - [x] Add room floor/ceiling finish assignment editor and aggregated procurement schedule CSV
 - [ ] Add finish takeoff aggregation across walls, floors, ceilings, skirting, and joinery
-- [ ] Add furniture clearances, circulation and accessibility checks
+- [x] Add rotated-footprint furniture overlap warnings linked to model elements (clearance distances, circulation routes, and accessibility rule checks pending)
 - [ ] Add cabinet carcass, panel, shutter, drawer, hardware and material subassemblies
 - [ ] Add lighting and reflected-ceiling coordination model
 
@@ -50,7 +50,7 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 
 - [x] Add dimension and annotation domain types
 - [x] Add pure dimension measurement and offset-line geometry
-- [ ] Implement dimension tool, witness lines, ticks/arrows, unit formatting, and dimension styles
+- [x] Implement basic persistent aligned dimension placement, witness lines, ticks, and measured labels (style presets, unit-aware formatting, arrowheads, and annotation editing pending)
 - [ ] Implement plan/section/elevation view definitions and cut geometry
 - [ ] Implement sheet composition, paper sizes, scale, title block and view placement
 - [ ] Add detail references, tags, legends, material hatches and line-weight profiles
@@ -86,6 +86,6 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 
 ## Current implementation status
 
-The repository now has some end-user integrations in addition to foundations: a live BIM issue panel in the workspace, room floor/ceiling finish assignment and CSV procurement schedule, and schema-v1 autosave normalization with migration tests. These remain partial implementations; construction assemblies and model validation; unit conversion and dimension geometry; room finish quantity calculations; BIM documentation types; and an inspectable IFC mapping draft.
+The repository now includes integrated model validation and furniture overlap warnings; an editable layered wall-assembly library with assignment and thickness reconciliation; room floor/ceiling finish assignment with a procurement CSV schedule; schema-v1 autosave normalization; and a persistent aligned dimension tool with witness lines and labels. Construction assembly, dimension and coordination tests have been added. These workflows are still foundational: no verified local build/test run has been recorded for the latest commits, and several production capabilities remain incomplete.
 
 These are **domain foundations**, not completed end-user workflows. The assembly editor, advanced architectural geometry, drawing-sheet engine, standards-compliant IFC serializer, full AI transaction layer, and end-to-end QA remain outstanding.
