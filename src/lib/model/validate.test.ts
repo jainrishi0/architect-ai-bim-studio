@@ -22,6 +22,13 @@ describe('validateProject', () => {
     expect(codes).toContain('ORPHAN_OPENING');
     expect(codes).toContain('OPENING_OUT_OF_HOST_BOUNDS');
   });
+  it('flags malformed wall assemblies before assignment/export', () => {
+    const project = createEmptyProject();
+    project.wallAssemblies = [{ id: 'assembly-bad', name: '', category: 'wall', layers: [] }];
+    const issue = validateProject(project).find(item => item.code === 'INVALID_WALL_ASSEMBLY');
+    expect(issue?.severity).toBe('error');
+    expect(issue?.elementId).toBe('assembly-bad');
+  });
   it('detects duplicate identifiers across model categories', () => {
     const project = createEmptyProject();
     project.walls.push({ id: project.levels[0].id, start: { x: 0, y: 0 }, end: { x: 1, y: 0 }, thickness: 0.1, height: 2, levelId: project.levels[0].id });
