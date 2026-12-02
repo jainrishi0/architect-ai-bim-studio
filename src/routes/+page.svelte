@@ -16,6 +16,7 @@
   import { buildWallSchedule } from '$lib/geometry/wall-schedule';
   import { buildRoomSchedule } from '$lib/geometry/room-schedule';
   import { generatePlanSvg } from '$lib/documentation/plan-svg';
+  import { generateWallElevationSvg } from '$lib/documentation/wall-elevation-svg';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
 
@@ -275,6 +276,11 @@
   function newProject() {
     saveUndo();project = createEmptyProject('Untitled interior'); activeLevelId=project.levels[0].id; walls = []; openings = []; rooms = []; furniture = []; finishes=[]; wallAssemblies=[]; project.wallAssemblies=[]; dimensions=[]; project.dimensions=[]; grids=[]; project.grids=[]; project.rooms = []; project.furniture = []; project.finishes=[]; firstPoint = null; selectedId = null; status = 'New project created';
   }
+  function exportSelectedWallElevation() {
+    if(!selectedId||!walls.some(w=>w.id===selectedId))return;
+    const svg=generateWallElevationSvg({...project,walls,openings,wallAssemblies,finishes},selectedId);
+    const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-wall-elevation.svg';a.click();URL.revokeObjectURL(url);status='Selected wall elevation SVG exported';
+  }
   function exportPlanSvg() {
     const svg=generatePlanSvg({...project,walls,openings,rooms,furniture,dimensions,grids,wallAssemblies,finishes});
     const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-plan.svg';a.click();URL.revokeObjectURL(url);status='Vector plan SVG exported';
@@ -429,7 +435,7 @@
           {@const selected = walls.find(w => w.id === selectedId)!}
           <div class="properties-grid"><div><small>Length</small><b>{wallLength.toFixed(3)} m</b></div><div><small>Thickness</small><b>{(selected.thickness*1000).toFixed(0)} mm</b></div><div><small>Height</small><b>{selected.height.toFixed(2)} m</b></div><div><small>Element ID</small><b class="id">{selected.id.slice(0,8).toUpperCase()}</b></div></div>
           <div class="assembly-assignment"><label>Construction assembly<select value={selected.assemblyId??''} onchange={(event)=>assignWallAssembly(event.currentTarget.value)}><option value="">No assembly · manual thickness</option>{#each wallAssemblies as assembly}<option value={assembly.id}>{assembly.name} · {assembly.layers.reduce((sum,l)=>sum+l.thickness,0).toFixed(3)} m</option>{/each}</select></label>{#if selected.assemblyId && wallAssemblies.find(a=>a.id===selected.assemblyId)}<small>Layer total: {wallAssemblies.find(a=>a.id===selected.assemblyId)!.layers.reduce((sum,l)=>sum+l.thickness,0).toFixed(3)} m</small>{/if}</div>
-          <div class="finish-assignment"><label>Wall finish <select value={selected.finishId ?? ''} onchange={(event)=>assignWallFinish(event.currentTarget.value)}><option value="">Unassigned</option>{#each finishes.filter(f=>f.category==='wall') as finish}<option value={finish.id}>{finish.name}</option>{/each}</select></label><button onclick={createDefaultWallFinish}>＋ Add starter finish</button></div>
+          <button class="schedule-export" onclick={exportSelectedWallElevation}>Export wall elevation SVG ↗</button><div class="finish-assignment"><label>Wall finish <select value={selected.finishId ?? ''} onchange={(event)=>assignWallFinish(event.currentTarget.value)}><option value="">Unassigned</option>{#each finishes.filter(f=>f.category==='wall') as finish}<option value={finish.id}>{finish.name}</option>{/each}</select></label><button onclick={createDefaultWallFinish}>＋ Add starter finish</button></div>
         {:else}
           <div class="empty-properties">Select a model element to inspect its dimensions and properties. Draw walls with the Wall tool to begin your plan.</div>
         {/if}
