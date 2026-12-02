@@ -13,7 +13,8 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Add full-model JSON import/export round-trip with migration normalization, validation warning/error confirmation and preservation of slabs, grids, assemblies and sheets (versioned migrations beyond v1 pending)
 - [x] Add editable wall assembly library, layer creation/removal, wall assignment, and thickness reconciliation (layer reorder and bulk type schedules pending)
 - [x] Add live model issue panel with severity counts and element selection (safe automated repair actions still pending)
-- [ ] Define canonical internal units and enforce them at import boundaries
+- [x] Document metres as canonical geometric storage, radians for rotation, and project display-unit formatting/conversion
+- [ ] Enforce typed unit conversions at all external import boundaries and add mixed-unit exchange fixtures
 
 **Exit criteria:** invalid or orphaned elements are detectable; a wall type can be assigned and audited; legacy projects open without data loss; automated migration and validation tests pass.
 
@@ -31,7 +32,8 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Add typed structural beams with span-based plan footprint, level/elevation placement, 3D model, IFC candidate mapping, validation, schedule and transactional edits
 - [x] Add parametric straight stair flights with placement, plan/3D/section depiction, IFC candidate mapping, riser/tread schedule, validation and transactional edits
 - [x] Add typed accessible ramps with plan/3D/section geometry, slope validation against a 1:12 design target, quantity schedule, IFC semantic mapping and transactional edits
-- [ ] Add railings, switchback/curved stairs, landing/turning-space accessibility checks and full structural framing/connection tools
+- [x] Add typed railing runs with plan/3D/section depiction, post spacing, quantity schedule, IFC semantic mapping, validation and transactional edits
+- [ ] Add switchback/curved stairs, landing/turning-space accessibility checks and full structural framing/connection tools
 - [ ] Add level-aware 3D placement and vertical constraints
 - [ ] Add element-specific properties, editing handles, and selection behaviour
 
@@ -105,7 +107,7 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Model-derived vector plan SVG export
 - [x] Atomic validated model transaction foundation for future AI-generated edits
 
-The latest increments also add full-project JSON import/export round-trip, a hosted opening schedule, optional slab voids with net quantities and cut-out rendering, diagrammatic section SVG, and validated model-batch approval. These are implemented slices, not the full seven workstreams. The drawing system now has initial plan, wall elevation, A3 plan-sheet, DXF and diagrammatic section exports, but full section solids, multi-view sheets, PDF, line-weight/detail standards and print QA remain unfinished. The transaction API is exposed through a validated JSON batch preview/approval workflow, but no AI provider is connected and audit history is not persistent. IFC remains a semantic prototype; advanced geometry, cabinetry, lighting, circulation/accessibility analysis, import/interoperability and end-to-end QA remain unfinished.
+The latest increments also add full-project JSON import/export round-trip, a hosted opening schedule, optional slab voids with net quantities and cut-out rendering, diagrammatic section SVG, and validated model-batch approval. These are implemented slices, not the full seven workstreams. The drawing system now has initial plan, wall elevation, A3 plan-sheet, DXF and model-derived section profiles for intersected walls, slabs, beams, stairs, ramps, railings and roofs, but full section solids, multi-view sheets, PDF, line-weight/detail standards and print QA remain unfinished. The transaction API is exposed through a validated JSON batch preview/approval workflow, but no AI provider is connected and audit history is not persistent. IFC now contains spatial hierarchy and swept-solid geometry for walls, columns and beams, plus opening void/fill relations; stairs, ramps, railings, roofs, spaces and furniture remain semantic-only. Independent IFC validation/round-trip, advanced geometry, cabinetry, lighting, full circulation/accessibility rules, import/interoperability and end-to-end QA remain unfinished.
 
 ## Engineering gates across all phases
 
@@ -119,6 +121,6 @@ The latest increments also add full-project JSON import/export round-trip, a hos
 
 ## Current implementation status
 
-The repository now includes integrated model validation and furniture overlap warnings; an editable layered wall-assembly library with assignment and thickness reconciliation; room floor/ceiling finish assignment with a procurement CSV schedule; schema-v1 autosave normalization; and a persistent aligned dimension tool with witness lines and labels. Construction assembly, dimension and coordination tests have been added. These workflows are still foundational: The IFC STEP string-sanitization commit passed CI. Recent section, opening schedule, transaction UI and slab-void commits have encountered transient npm install failures (Rollup tarball HTTP 404); failed dependency-install jobs are being retried. These feature commits are not yet certified by a full clean latest-head CI run. Several production capabilities remain incomplete.
+The repository now includes integrated model validation and furniture overlap warnings; an editable layered wall-assembly library with assignment and thickness reconciliation; room floor/ceiling finish assignment with a procurement CSV schedule; schema-v1 autosave normalization; and a persistent aligned dimension tool with witness lines and labels. Construction assembly, dimension and coordination tests have been added. These workflows are still foundational: The IFC semantic/wall-column-beam geometry writer passed the full GitHub Actions verification on commit 9ca30e70b9797d598b5cbf8b21483cf79fda2159 (install, type-check, tests and production build). Later IFC placement corrections and expanded geometry assertions are running through CI. The roadmap is intentionally not marked production-complete.
 
 These are **domain foundations**, not completed end-user workflows. The assembly editor, advanced architectural geometry, drawing-sheet engine, standards-compliant IFC serializer, full AI transaction layer, and end-to-end QA remain outstanding.
