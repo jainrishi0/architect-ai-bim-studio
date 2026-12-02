@@ -34,6 +34,14 @@ export function generateSectionSvg(project:Project,line:SectionLine):string {
  for(const slab of project.slabs??[]){const rings=[slab.polygon,...(slab.holes??[])],ts=[0,1,...rings.flatMap(ringCuts)].sort((a,b)=>a-b),level=project.levels.find(l=>l.id===slab.levelId)?.elevation??0;for(let i=0;i<ts.length-1;i++){const a=ts[i],b=ts[i+1];if(b-a<1e-7)continue;const t=(a+b)/2,p={x:line.start.x+vx*t,y:line.start.y+vy*t};if(!inside(p,slab.polygon)||(slab.holes??[]).some(h=>inside(p,h)))continue;out.push(`<rect x="${X(a*len)}" y="${Y(level)}" width="${(b-a)*len}" height="${Math.max(.01,slab.thickness)}" fill="#c5bcae" stroke="#635d53" stroke-width=".02"/>`);}}
 
  for(const level of project.levels){out.push(`<line x1="${X(0)}" y1="${Y(level.elevation)}" x2="${X(len)}" y2="${Y(level.elevation)}" stroke="#777" stroke-width=".018" stroke-dasharray=".12 .08"/><text x="${X(0)}" y="${Y(level.elevation)-.08}" font-size=".14" fill="#555">${esc(level.name)} ${formatLength(level.elevation,project.units,2)}</text>`);}
+ for(const roof of project.roofs??[]){
+  const ts=[0,1,...ringCuts(roof.polygon)].sort((a,b)=>a-b),level=project.levels.find(l=>l.id===roof.levelId)?.elevation??0;
+  for(let i=0;i<ts.length-1;i++){const a=ts[i],b=ts[i+1];if(b-a<1e-7)continue;const mid=(a+b)/2,p={x:line.start.x+vx*mid,y:line.start.y+vy*mid};if(!inside(p,roof.polygon))continue;
+   const p0={x:line.start.x+vx*a,y:line.start.y+vy*a},p1={x:line.start.x+vx*b,y:line.start.y+vy*b},z0=level+roofElevationAt(roof,p0),z1=level+roofElevationAt(roof,p1);
+   const pts=[`${X(a*len)},${Y(z0)}`,`${X(b*len)},${Y(z1)}`,`${X(b*len)},${Y(z1-roof.thickness)}`,`${X(a*len)},${Y(z0-roof.thickness)}`];
+   out.push(`<polygon points="${pts.join(' ')}" fill="#8b8d9c" fill-opacity=".55" stroke="#656777" stroke-width=".025"/><text x="${X((a+b)*len/2)}" y="${Y(Math.max(z0,z1))-.08}" text-anchor="middle" font-size=".12" fill="#5b5d6d">${esc(roof.name)} · ${roof.pitchDegrees}°</text>`);
+  }
+ }
  for(const railing of project.railings??[]){
   const rx=railing.end.x-railing.start.x,ry=railing.end.y-railing.start.y,rlen=Math.hypot(rx,ry),ux=rx/(rlen||1),uy=ry/(rlen||1),dot=ux*vx/len+uy*vy/len,cross=ux*(line.start.y-railing.start.y)-uy*(line.start.x-railing.start.x);
   if(rlen<1e-6||Math.abs(dot)<.9||Math.abs(cross)>railing.profileWidth/2)continue;
