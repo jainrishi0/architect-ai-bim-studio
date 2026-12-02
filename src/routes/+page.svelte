@@ -342,7 +342,7 @@
       </div>
       <section class="drawing">
         {#if viewMode === '3d'}<ModelViewport {walls} {openings} {furniture} {finishes} levels={project.levels} />{/if}<div class="drawing-corner">MODEL SPACE <span>·</span> 2D</div>
-        <svg bind:this={canvas} viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid meet" class="canvas" class:grid-on={grid} class:invisible={viewMode === '3d'} onpointermove={onMove} onclick={onCanvasClick} role="application" aria-label="Interactive floor plan editor">
+        <svg bind:this={canvas} viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid meet" class="canvas" class:grid-on={grid} class:invisible={viewMode === '3d'} onpointermove={onMove} onclick={onCanvasClick} onkeydown={handleKey} tabindex="0" role="application" aria-label="Interactive floor plan editor">
           <defs>
             <pattern id="smallGrid" width={zoom * .25} height={zoom * .25} patternUnits="userSpaceOnUse" x={600 % (zoom*.25)} y={360 % (zoom*.25)}><path d="M 0 0 H 100 V 100" fill="none" stroke="#272931" stroke-width="0.7" /></pattern>
             <pattern id="majorGrid" width={zoom} height={zoom} patternUnits="userSpaceOnUse" x={600 % zoom} y={360 % zoom}><path d="M 0 0 H 400 V 400" fill="none" stroke="#343640" stroke-width="1" /></pattern>
