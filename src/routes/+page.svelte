@@ -22,6 +22,7 @@
   import { generatePlanDxf } from '$lib/documentation/plan-dxf';
   import { generateWallElevationSvg } from '$lib/documentation/wall-elevation-svg';
   import { generatePlanSheetSvg } from '$lib/documentation/plan-sheet-svg';
+  import { generateSectionSvg } from '$lib/documentation/section-svg';
   import { exportIfc4Step } from '$lib/exchange/ifc-step';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
@@ -325,6 +326,16 @@
     const step=exportIfc4Step({...project,walls,openings,rooms,furniture,finishes,slabs});
     const blob=new Blob([step],{type:'application/step;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-model.ifc';a.click();URL.revokeObjectURL(url);status='IFC4 STEP semantic exchange exported · review geometry completeness before coordination use';
   }
+  function exportSectionSvg() {
+    const raw=prompt('Section cut line in model coordinates (metres): x1,y1;x2,y2','0,0;5,0');
+    if(!raw)return;
+    const parts=raw.split(';').map(pair=>pair.split(',').map(Number));
+    if(parts.length!==2||parts.some(p=>p.length!==2||p.some(v=>!Number.isFinite(v)))){status='Section coordinates invalid · use x1,y1;x2,y2';return;}
+    const [start,end]=parts as [[number,number],[number,number]];
+    const model={...activeLevelProject(),walls,openings,rooms,furniture,finishes,slabs};
+    const svg=generateSectionSvg(model,{start:{x:start[0],y:start[1]},end:{x:end[0],y:end[1]},name:'Section A-A'});
+    const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-section-A-A.svg';a.click();URL.revokeObjectURL(url);status='Diagrammatic model-intersection section exported · verify cut geometry';
+  }
   function exportPlanSvg() {
     const svg=generatePlanSvg(activeLevelProject());
     const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-plan.svg';a.click();URL.revokeObjectURL(url);status='Vector plan SVG exported';
@@ -371,7 +382,7 @@
   <header class="bar">
     <a class="brand" href="/" aria-label="Architect AI BIM Studio"><span class="logo">A<span>.</span></span><span><b>ARCHITECT AI</b><small>BIM STUDIO</small></span></a>
     <div class="project-name"><span class="green"></span><input aria-label="Project name" bind:value={project.name} /><small>LOCAL PROJECT</small></div>
-    <div class="head-actions"><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="quiet" onclick={exportPlanDxf}>Plan DXF ↗</button><button class="quiet" onclick={exportIfc}>IFC4 ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
+    <div class="head-actions"><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="quiet" onclick={exportPlanDxf}>Plan DXF ↗</button><button class="quiet" onclick={exportSectionSvg}>Section SVG ↗</button><button class="quiet" onclick={exportIfc}>IFC4 ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
   </header>
 
   <div class="layout">
