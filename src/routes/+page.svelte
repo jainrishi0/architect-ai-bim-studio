@@ -263,7 +263,10 @@
   function onMove(event: PointerEvent) { cursor = svgToWorld(eventPoint(event)); }
   function onCanvasClick(event: MouseEvent) {
     const point = svgToWorld(eventPoint(event));
-    if (tool === 'column') {
+    if (tool === 'beam') {
+      if(!firstPoint){firstPoint=point;status='Beam start set · click span endpoint';}
+      else{const length=distance(firstPoint,point);if(length<.1){status='Beam span too short';return;}saveUndo();const level=project.levels.find(l=>l.id===activeLevelId);const beam:Beam={id:crypto.randomUUID(),start:firstPoint,end:point,width:.2,depth:.3,levelId:activeLevelId,elevationOffset:(level?.height??3)-.15};beams=[...beams,beam];project.beams=beams;firstPoint=null;selectedId=beam.id;status='Structural beam placed · 200 × 300 mm';}
+    } else if (tool === 'column') {
       saveUndo();const level=project.levels.find(l=>l.id===activeLevelId);const column:Column={id:crypto.randomUUID(),position:point,shape:'rectangular',width:.3,depth:.3,height:level?.height??3,rotation:0,levelId:activeLevelId};columns=[...columns,column];project.columns=columns;selectedId=column.id;status='300 × 300 mm architectural column placed';
     } else if (tool === 'furniture') {
       saveUndo();
@@ -297,7 +300,8 @@
       if (!firstPoint) { firstPoint = point; status = 'Dimension: select second point · Esc cancels'; }
       else { if (distance(firstPoint,point)<0.001) { status='Dimension points too close'; return; } saveUndo(); dimensions=[...dimensions,{id:crypto.randomUUID(),start:firstPoint,end:point,offset:0.3,levelId:activeLevelId,type:'aligned',precision:2}]; project.dimensions=dimensions; firstPoint=null; status='Aligned dimension placed · '+distance(dimensions[dimensions.length-1].start,dimensions[dimensions.length-1].end).toFixed(2)+' m'; }
     } else {
-      const hitColumn=[...columns].reverse().find(column=>pointInPolygon(point,columnFootprint(column)));if(hitColumn){selectedId=hitColumn.id;tool='select';status='Column selected';return;}
+      const hitBeam=[...beams].reverse().find(beam=>pointInPolygon(point,beamFootprint(beam)));if(hitBeam){selectedId=hitBeam.id;tool='select';status='Beam selected · edit span and section via validated model batch';return;}
+    const hitColumn=[...columns].reverse().find(column=>pointInPolygon(point,columnFootprint(column)));if(hitColumn){selectedId=hitColumn.id;tool='select';status='Column selected';return;}
     const hitFurniture=[...furniture].reverse().find(item=>pointInPolygon(point,furnitureFootprint({...item,parameters:item.parameters??{}})));
       if(hitFurniture){selectedId=hitFurniture.id;tool='select';status=FURNITURE_CATALOG[hitFurniture.kind].name+' selected · Q/E rotate · Delete remove';return;}
       const nearest = [...walls].reverse().find(w => {
@@ -411,6 +415,8 @@
   $: visibleFurniture = furniture.filter(item=>item.levelId===activeLevelId);
   $: visibleColumns = columns.filter(column=>column.levelId===activeLevelId);
   $: columnSvg = visibleColumns.map(column=>({...column,fp:columnFootprint(column).map(p=>worldToSvg(p))}));
+  $: visibleBeams = beams.filter(beam=>beam.levelId===activeLevelId);
+  $: beamSvg = visibleBeams.map(beam=>({...beam,fp:beamFootprint(beam).map(p=>worldToSvg(p))}));
   $: wallSvg = visibleWalls.map(w => ({ ...w, a: worldToSvg(w.start), b: worldToSvg(w.end) }));
   $: dimensionSvg = dimensions.filter(d=>d.levelId===activeLevelId).map(d => ({ ...d, a: worldToSvg(d.start), b: worldToSvg(d.end), line: dimensionLinePoints(d), label: formatLength(measuredDimension(d), project.units, d.precision ?? 2) }));
   $: gridSvg = grids.map(g => ({...g,a:worldToSvg(g.start),b:worldToSvg(g.end),label:worldToSvg(gridLabelPosition(g))}));
@@ -473,6 +479,7 @@
           <line x1="0" y1="360" x2="1200" y2="360" stroke="#6c4d3c" stroke-opacity=".55" stroke-width="1"/><line x1="600" y1="0" x2="600" y2="720" stroke="#4a6074" stroke-opacity=".5" stroke-width="1"/>
           <g transform="translate(600 360)"><text x="12" y="-10" fill="#a27d5c" font-size="10">X</text><text x="10" y="22" fill="#7593ac" font-size="10">Y</text></g>
           {#each slabs.filter(slab=>slab.levelId===activeLevelId) as slab (slab.id)}<polygon points={slab.polygon.map(p=>{const q=worldToSvg(p);return q.x+','+q.y;}).join(' ')} fill={finishes.find(f=>f.id===slab.finishId)?.colorHex??'#c8c0b2'} fill-opacity=".48" stroke={selectedId===slab.id?'#e5bd7d':'#a39a8b'} stroke-width="2" onclick={(event)=>{event.stopPropagation();selectedId=slab.id;tool='select';status=slab.name+' selected';}}/>{/each}
+          {#each beamSvg as beam (beam.id)}<polygon points={beam.fp.map(p=>p.x+','+p.y).join(' ')} fill={selectedId===beam.id?'#e5bd7d':'#9b9da5'} fill-opacity=".85" stroke="#d8d9df" stroke-width="1.5" onclick={(event)=>{event.stopPropagation();selectedId=beam.id;tool='select';status='Beam selected';}} pointer-events="visiblePainted"/>{/each}
           {#each columnSvg as column (column.id)}<polygon points={column.fp.map(p=>p.x+','+p.y).join(' ')} fill={selectedId===column.id?'#e5bd7d':'#b8b8bd'} fill-opacity=".85" stroke="#e1e1e4" stroke-width="2" onclick={(event)=>{event.stopPropagation();selectedId=column.id;tool='select';status='Column selected';}}/><text x={worldToSvg(column.position).x} y={worldToSvg(column.position).y+3} text-anchor="middle" fill="#25262b" font-size="9" pointer-events="none">C</text>{/each}
           {#each visibleFurniture as item (item.id)}
             {@const fp=furnitureFootprint({...item,parameters:item.parameters??{}}).map(p=>worldToSvg(p))}
