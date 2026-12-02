@@ -22,7 +22,7 @@ export function generatePlanSvg(project:Project):string {
   const xy=(p:Point2D)=>X(p.x).toFixed(4)+','+Y(p.y).toFixed(4);
   const out:string[]=['<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 '+width.toFixed(4)+' '+height.toFixed(4)+'">'];
   out.push('<title>'+escapeXml(project.name)+' - Plan</title><rect width="100%" height="100%" fill="#fff"/>');
-  for(const slab of project.slabs??[]){const color=project.finishes.find(f=>f.id===slab.finishId)?.colorHex??'#e3dfd5';out.push('<polygon points="'+slab.polygon.map(xy).join(' ')+'" fill="'+escapeXml(color)+'" fill-opacity=".55" stroke="#8c867b" stroke-width=".012"/>');}
+  for(const slab of project.slabs??[]){const color=project.finishes.find(f=>f.id===slab.finishId)?.colorHex??'#e3dfd5';const rings=[slab.polygon,...(slab.holes??[])];const path=rings.map(r=>'M '+r.map(xy).join(' L ')+' Z').join(' ');out.push('<path d="'+path+'" fill="'+escapeXml(color)+'" fill-opacity=".55" fill-rule="evenodd" stroke="#8c867b" stroke-width=".012"/>');}
   for(const room of project.rooms)out.push('<polygon points="'+room.polygon.map(xy).join(' ')+'" fill="#f6f4ee" stroke="#777" stroke-width=".012"/>');
   for(const axis of project.grids??[])out.push('<line x1="'+X(axis.start.x)+'" y1="'+Y(axis.start.y)+'" x2="'+X(axis.end.x)+'" y2="'+Y(axis.end.y)+'" stroke="#71919c" stroke-width=".01" stroke-dasharray=".08 .05"/><text x="'+X(axis.start.x)+'" y="'+(Y(axis.start.y)-.12)+'" font-size=".12" fill="#527783">'+escapeXml(axis.bubble??axis.name)+'</text>');
   for(const wall of project.walls){
