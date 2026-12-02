@@ -20,5 +20,5 @@ export function summarizeAssembly(assembly: WallAssembly): AssemblySummary {
 
 export function assemblyLayerQuantity(layer: ConstructionLayer, netArea: number, wastePercent = 0): number {
   if (!Number.isFinite(netArea) || netArea < 0 || !Number.isFinite(wastePercent) || wastePercent < 0) return 0;
-  return netArea * (1 + wastePercent / 100);
+  return Math.round(netArea * (1 + wastePercent / 100) * 1e9) / 1e9;
 }
