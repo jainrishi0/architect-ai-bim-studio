@@ -7,7 +7,7 @@ describe('wall elevation SVG',()=>{
   p.walls=[{id:'w',start:{x:0,y:0},end:{x:4,y:0},thickness:.15,height:3,levelId:level}];
   p.openings=[{id:'d',wallId:'w',kind:'door',offset:1,width:1,height:2.1,sill:0}];
   const svg=generateWallElevationSvg(p,'w');
-  expect(svg).toContain('DOOR');expect(svg).toContain('3000 mm');expect(svg.endsWith('</svg>')).toBe(true);
+  expect(svg).toContain('DOOR');expect(svg).toContain('3000.00 mm');expect(svg.endsWith('</svg>')).toBe(true);
  });
  it('fails clearly when wall id is missing',()=>expect(()=>generateWallElevationSvg(createEmptyProject(),'missing')).toThrow('Wall was not found'));
 });
