@@ -23,6 +23,7 @@
   import { generateWallElevationSvg } from '$lib/documentation/wall-elevation-svg';
   import { generatePlanSheetSvg } from '$lib/documentation/plan-sheet-svg';
   import { generateSectionSvg } from '$lib/documentation/section-svg';
+  import { generateConstructionSet } from '$lib/documentation/construction-set';
   import { exportIfc4Step } from '$lib/exchange/ifc-step';
   import { applyModelTransaction, type ModelCommand } from '$lib/model/transactions';
   import { openingScheduleCsv } from '$lib/geometry/opening-schedule';
@@ -532,6 +533,21 @@
     const svg=generateSectionSvg(model,{start:{x:start[0],y:start[1]},end:{x:end[0],y:end[1]},name:'Section A-A'});
     const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-section-A-A.svg';a.click();URL.revokeObjectURL(url);status='Diagrammatic model-intersection section exported · verify cut geometry';
   }
+  function exportConstructionSet() {
+    const snapshot={...project,walls,openings,rooms,furniture,finishes,slabs,columns,beams,stairs,ramps,railings,roofs,mepDevices,mepRuns,dimensions,grids,wallAssemblies};
+    const result=generateConstructionSet(snapshot,{revision:'00',status:'FOR COORDINATION'});
+    if(result.warnings.length&&!confirm('Drawing set QA notes:\\n'+result.warnings.join('\\n')+'\\n\\nContinue to print?'))return;
+    const printWindow=window.open('','_blank');
+    if(!printWindow){
+      const blob=new Blob([result.html],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+      a.href=url;a.download='architect-ai-construction-set.html';a.click();URL.revokeObjectURL(url);
+      status='Popup blocked · drawing set HTML downloaded; open it and choose Print / Save as PDF';
+      return;
+    }
+    printWindow.document.open();printWindow.document.write(result.html);printWindow.document.close();
+    status='Drawing set prepared · browser print dialog will allow Save as PDF';
+    window.setTimeout(()=>{if(!printWindow.closed){printWindow.focus();printWindow.print();}},500);
+  }
   function exportPlanSvg() {
     const svg=generatePlanSvg(activeLevelProject());
     const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-plan.svg';a.click();URL.revokeObjectURL(url);status='Vector plan SVG exported';
@@ -607,7 +623,7 @@
   <header class="bar">
     <a class="brand" href="/" aria-label="Architect AI BIM Studio"><span class="logo">A<span>.</span></span><span><b>ARCHITECT AI</b><small>BIM STUDIO</small></span></a>
     <div class="project-name"><span class="green"></span><input aria-label="Project name" bind:value={project.name} /><small>LOCAL PROJECT</small></div>
-    <div class="head-actions"><input bind:this={importFileInput} type="file" accept=".json,application/json" onchange={importProjectFile} hidden/><button class="quiet" onclick={triggerProjectImport}>Import JSON ↗</button><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="quiet" onclick={exportPlanDxf}>Plan DXF ↗</button><button class="quiet" onclick={exportSectionSvg}>Section SVG ↗</button><button class="quiet" onclick={exportOpeningSchedule}>Openings CSV ↗</button><button class="quiet" onclick={exportColumnSchedule}>Columns CSV ↗</button><button class="quiet" onclick={exportBeamSchedule}>Beams CSV ↗</button><button class="quiet" onclick={exportStairSchedule}>Stairs CSV ↗</button><button class="quiet" onclick={exportRampSchedule}>Ramps CSV ↗</button><button class="quiet" onclick={exportRailingSchedule}>Rails CSV ↗</button><button class="quiet" onclick={exportRoofSchedule}>Roofs CSV ↗</button><button class="quiet" onclick={exportMepSchedule}>MEP CSV ↗</button><button class="quiet" onclick={runValidatedModelBatch}>Model batch ↗</button><button class="quiet" onclick={exportIfc}>IFC4 ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
+    <div class="head-actions"><input bind:this={importFileInput} type="file" accept=".json,application/json" onchange={importProjectFile} hidden/><button class="quiet" onclick={triggerProjectImport}>Import JSON ↗</button><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="quiet" onclick={exportPlanDxf}>Plan DXF ↗</button><button class="quiet" onclick={exportSectionSvg}>Section SVG ↗</button><button class="gold" onclick={exportConstructionSet}>Drawing set · PDF ↗</button><button class="quiet" onclick={exportOpeningSchedule}>Openings CSV ↗</button><button class="quiet" onclick={exportColumnSchedule}>Columns CSV ↗</button><button class="quiet" onclick={exportBeamSchedule}>Beams CSV ↗</button><button class="quiet" onclick={exportStairSchedule}>Stairs CSV ↗</button><button class="quiet" onclick={exportRampSchedule}>Ramps CSV ↗</button><button class="quiet" onclick={exportRailingSchedule}>Rails CSV ↗</button><button class="quiet" onclick={exportRoofSchedule}>Roofs CSV ↗</button><button class="quiet" onclick={exportMepSchedule}>MEP CSV ↗</button><button class="quiet" onclick={runValidatedModelBatch}>Model batch ↗</button><button class="quiet" onclick={exportIfc}>IFC4 ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
   </header>
 
   <div class="layout">
