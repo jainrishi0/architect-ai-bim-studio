@@ -15,6 +15,17 @@ describe('atomic model transactions',()=>{
     expect(()=>applyModelTransaction(p,[{type:'add-wall',wall:{id:'bad',start:{x:0,y:0},end:{x:0,y:0},thickness:0,height:3,levelId:level}}])).toThrow(ModelTransactionError);
     expect(p.walls).toHaveLength(0);
   });
+  it('atomically edits hosted openings and slab void polygons',()=>{
+    const p=createEmptyProject(),level=p.levels[0].id;
+    p.walls.push({id:'wall-tx',start:{x:0,y:0},end:{x:5,y:0},thickness:.2,height:3,levelId:level});
+    p.slabs=[{id:'slab-tx',name:'Plate',polygon:[{x:0,y:0},{x:5,y:0},{x:5,y:4},{x:0,y:4}],thickness:.2,levelId:level}];
+    const result=applyModelTransaction(p,[
+      {type:'add-opening',opening:{id:'door-tx',wallId:'wall-tx',kind:'door',offset:1,width:.9,height:2.1,sill:0}},
+      {type:'update-slab',slabId:'slab-tx',patch:{holes:[[{x:1,y:1},{x:2,y:1},{x:2,y:2},{x:1,y:2}]]}}
+    ]);
+    expect(result.project.openings).toHaveLength(1);expect(result.project.slabs?.[0].holes).toHaveLength(1);
+    expect(result.changedElementIds).toEqual(['door-tx','slab-tx']);
+  });
   it('rejects unknown commands passed through untyped JSON',()=>{
     const p=createEmptyProject();expect(()=>applyModelTransaction(p,[{type:'execute-script'} as never])).toThrow(/Unsupported model command/);
   });
