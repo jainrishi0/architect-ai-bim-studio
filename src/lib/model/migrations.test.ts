@@ -6,12 +6,13 @@ describe('migrateProjectData', () => {
   it('normalizes projects saved before BIM collections were added', () => {
     const legacy = createEmptyProject();
     delete legacy.wallAssemblies; delete legacy.grids; delete legacy.dimensions;
-    delete legacy.annotations; delete legacy.sheets;
+    delete legacy.annotations; delete legacy.sheets; delete legacy.slabs;
     const migrated = migrateProjectData(legacy);
     expect(migrated).not.toBeNull();
     expect(migrated?.wallAssemblies).toEqual([]);
     expect(migrated?.dimensions).toEqual([]);
     expect(migrated?.sheets).toEqual([]);
+    expect(migrated?.slabs).toEqual([]);
   });
   it('preserves existing collection contents and project identity', () => {
     const project = createEmptyProject('Apartment');
