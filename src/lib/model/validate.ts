@@ -1,5 +1,6 @@
 import type { Project } from './types';
 import { summarizeAssembly } from '../geometry/construction';
+import { buildStairAssemblyGeometry } from '../geometry/stair-layouts';
 
 export type ModelIssueSeverity = 'error' | 'warning';
 export interface ModelIssue { code: string; severity: ModelIssueSeverity; elementId?: string; message: string; }
@@ -100,6 +101,15 @@ export function validateProject(project: Project): ModelIssue[] {
     register(stair.id,'Stair');
     if(!levelIds.has(stair.levelId))issues.push({code:'MISSING_LEVEL',severity:'error',elementId:stair.id,message:'Stair references a level that does not exist.'});
     if(![stair.position.x,stair.position.y,stair.width,stair.run,stair.rise,stair.rotation,stair.risers].every(Number.isFinite)||stair.width<=0||stair.run<=0||stair.rise<=0||!Number.isInteger(stair.risers)||stair.risers<1)issues.push({code:'INVALID_STAIR_GEOMETRY',severity:'error',elementId:stair.id,message:'Stair needs finite positive dimensions and a positive integer riser count.'});
+    if(stair.flights?.length){
+      try{
+        const geometry=buildStairAssemblyGeometry(stair);
+        if(!geometry.flights.length||geometry.flights.some(flight=>flight.treads.length!==flight.risers))throw new Error('Stair flight tessellation is incomplete.');
+      }catch(error){
+        issues.push({code:'INVALID_STAIR_ASSEMBLY',severity:'error',elementId:stair.id,
+          message:error instanceof Error?error.message:'Stair flight or landing geometry is invalid.'});
+      }
+    }
     if(stair.finishId&&!project.finishes.some(f=>f.id===stair.finishId))issues.push({code:'UNKNOWN_STAIR_FINISH',severity:'warning',elementId:stair.id,message:'Stair finish is missing from the material library.'});
   });
   project.beams?.forEach(beam=>{
