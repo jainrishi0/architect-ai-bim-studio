@@ -1,15 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { createEmptyProject, type Point2D, type Wall, type Opening } from '$lib/model/types';
+  import { createEmptyProject, type Point2D, type Wall, type Opening, type Room } from '$lib/model/types';
+  import { detectRooms } from '$lib/geometry/rooms';
   import { distance, snapPoint } from '$lib/geometry/measure';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
 
-  type Tool = 'select' | 'wall' | 'opening';
+  type Tool = 'select' | 'wall' | 'opening' | 'room';
   let project = createEmptyProject('Untitled interior');
   let tool: Tool = 'wall';
   let walls: Wall[] = [];
   let openings: Opening[] = [];
+  let rooms: Room[] = [];
   let openingKind: 'door' | 'window' = 'door';
   let selectedId: string | null = null;
   let firstPoint: Point2D | null = null;
@@ -26,7 +28,7 @@
       if (saved) {
         const data = JSON.parse(saved);
         if (data?.schemaVersion === 1 && Array.isArray(data.walls) && Array.isArray(data.levels)) {
-          project = data; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; status = 'Project restored from local autosave';
+          project = data; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; project.rooms = rooms; status = 'Project restored from local autosave';
         }
       }
     } catch { status = 'Autosave could not be read; starting a fresh project'; }
@@ -34,7 +36,7 @@
   });
 
   $: if (hydrated) {
-    try { localStorage.setItem('architect-ai-bim-project-v1', JSON.stringify({ ...project, walls, openings, updatedAt: new Date().toISOString() })); }
+    try { localStorage.setItem('architect-ai-bim-project-v1', JSON.stringify({ ...project, walls, openings, rooms, updatedAt: new Date().toISOString() })); }
     catch { /* Storage may be disabled or full; manual export remains available. */ }
   }
   let status = 'Click once to start a wall, then click to finish';
@@ -50,6 +52,13 @@
     return snap ? snapPoint(raw, 0.25) : raw;
   }
   function saveUndo() { undoStack = [...undoStack, walls.map(w => ({ ...w, start: { ...w.start }, end: { ...w.end } }))]; }
+  function detectRoomBoundaries() {
+    const detected = detectRooms(walls, 1);
+    rooms = detected.map((r, i) => ({ ...r, name: rooms.find(old => old.id === r.id)?.name ?? ('Room ' + String(i + 1).padStart(2, '0')) }));
+    project.rooms = rooms;
+    tool = 'room';
+    status = rooms.length ? ('Detected ' + rooms.length + ' enclosed room(s) · areas calculated') : 'No enclosed rooms found — close wall loops and detect again';
+  }
   function onMove(event: PointerEvent) { cursor = svgToWorld(eventPoint(event)); }
   function onCanvasClick(event: PointerEvent) {
     const point = svgToWorld(eventPoint(event));
@@ -93,10 +102,10 @@
     walls = undoStack[undoStack.length - 1]; undoStack = undoStack.slice(0, -1); selectedId = null; status = 'Undo complete';
   }
   function newProject() {
-    project = createEmptyProject('Untitled interior'); saveUndo(); walls = []; firstPoint = null; selectedId = null; status = 'New project created';
+    project = createEmptyProject('Untitled interior'); saveUndo(); walls = []; openings = []; rooms = []; project.rooms = []; firstPoint = null; selectedId = null; status = 'New project created';
   }
   function exportProject() {
-    const payload = { ...project, walls, openings, updatedAt: new Date().toISOString() };
+    const payload = { ...project, walls, openings, rooms, updatedAt: new Date().toISOString() };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = 'architect-ai-project.json'; a.click(); URL.revokeObjectURL(url);
@@ -105,6 +114,7 @@
   function handleKey(event: KeyboardEvent) {
     if (event.key.toLowerCase() === 'w') { tool = 'wall'; firstPoint = null; status = 'Wall tool active'; }
     if (event.key.toLowerCase() === 'o') { tool='opening'; firstPoint=null; status='Click a wall to place opening'; }
+    if (event.key.toLowerCase() === 'r') { detectRoomBoundaries(); }
     if (event.key.toLowerCase() === 'v') { tool = 'select'; firstPoint = null; status = 'Select tool active'; }
     if (event.key === 'Escape') { firstPoint = null; status = 'Wall command cancelled'; }
     if (event.key === 'Delete' || event.key === 'Backspace') deleteSelected();
@@ -136,7 +146,7 @@
       <button class:active={tool === 'select'} class="tool" onclick={() => { tool = 'select'; firstPoint = null; status = 'Select a wall'; }}><span class="tool-icon">↖</span><span><b>Select</b><small>Inspect model elements</small></span><kbd>V</kbd></button>
       <button class:active={tool === 'wall'} class="tool" onclick={() => { tool = 'wall'; selectedId = null; status = 'Click start point, then endpoint'; }}><span class="tool-icon">╱</span><span><b>Wall</b><small>Draw measured walls</small></span><kbd>W</kbd></button>
       <button class:active={tool === 'opening'} class="tool" onclick={() => {tool='opening';firstPoint=null;status='Click a wall to place opening';}}><span class="tool-icon">▱</span><span><b>Opening</b><small>Place doors & windows</small></span><kbd>O</kbd></button><div class="opening-pick"><button class:chosen={openingKind==='door'} onclick={()=>openingKind='door'}>Door</button><button class:chosen={openingKind==='window'} onclick={()=>openingKind='window'}>Window</button></div>
-      <button class="tool disabled" title="Coming in the next build"><span class="tool-icon">▦</span><span><b>Room</b><small>Detect room boundaries</small></span><kbd>R</kbd></button>
+      <button class:active={tool === 'room'} class="tool" onclick={detectRoomBoundaries}><span class="tool-icon">▦</span><span><b>Rooms</b><small>Detect enclosed spaces</small></span><kbd>R</kbd></button>
       <div class="panel-title settings-title">SNAPPING</div>
       <label class="setting"><span>Grid snap <small>250 mm increments</small></span><input type="checkbox" bind:checked={snap} /></label>
       <label class="setting"><span>Grid visibility</span><input type="checkbox" bind:checked={grid} /></label>
@@ -160,6 +170,12 @@
           {#if grid}<rect width="1200" height="720" fill="url(#smallGrid)" /><rect width="1200" height="720" fill="url(#majorGrid)" />{/if}
           <line x1="0" y1="360" x2="1200" y2="360" stroke="#6c4d3c" stroke-opacity=".55" stroke-width="1"/><line x1="600" y1="0" x2="600" y2="720" stroke="#4a6074" stroke-opacity=".5" stroke-width="1"/>
           <g transform="translate(600 360)"><text x="12" y="-10" fill="#a27d5c" font-size="10">X</text><text x="10" y="22" fill="#7593ac" font-size="10">Y</text></g>
+          {#each rooms as room (room.id)}
+            <polygon points={room.polygon.map(p => { const q=worldToSvg(p); return q.x + ',' + q.y; }).join(' ')} fill="#c9a66b" fill-opacity=".09" stroke="#c9a66b" stroke-opacity=".65" stroke-width="1.5" stroke-dasharray="5 4" pointer-events="none" />
+            {@const centroid = worldToSvg({x:room.polygon.reduce((s,p)=>s+p.x,0)/room.polygon.length,y:room.polygon.reduce((s,p)=>s+p.y,0)/room.polygon.length})}
+            <text x={centroid.x} y={centroid.y} fill="#e0c18a" font-size="13" text-anchor="middle" pointer-events="none">{room.name}</text>
+            <text x={centroid.x} y={centroid.y+16} fill="#b7a17e" font-size="10" text-anchor="middle" pointer-events="none">{room.area.toFixed(2)} m²</text>
+          {/each}
           {#each wallSvg as wall (wall.id)}
             <line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke={selectedId === wall.id ? '#e4bd7d' : '#d9d6ce'} stroke-width={Math.max(wall.thickness * zoom, 7)} stroke-linecap="square" />
             <line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke={selectedId === wall.id ? '#f6dba8' : '#85858a'} stroke-width="1.2" />
@@ -199,12 +215,13 @@
     </main>
     <aside class="right">
       <div class="panel-title">PROJECT <span>⌘</span></div>
-      <div class="project-card"><div class="project-icon">⌂</div><b>{project.name || 'Untitled project'}</b><small>Interior architecture</small><div class="project-divider"></div><div class="project-stat"><span>Model elements</span><b>{walls.length}</b></div><div class="project-stat"><span>Levels</span><b>{project.levels.length}</b></div><div class="project-stat"><span>Area</span><b>—</b></div></div>
+      <div class="project-card"><div class="project-icon">⌂</div><b>{project.name || 'Untitled project'}</b><small>Interior architecture</small><div class="project-divider"></div><div class="project-stat"><span>Model elements</span><b>{walls.length}</b></div><div class="project-stat"><span>Levels</span><b>{project.levels.length}</b></div><div class="project-stat"><span>Room area</span><b>{rooms.reduce((sum, room) => sum + room.area, 0).toFixed(2)} m²</b></div></div>
       <div class="panel-title right-title">MODEL TREE <span>⌄</span></div>
       <div class="tree-row"><span>⌄</span><span class="tree-icon">▤</span><b>Ground Floor</b></div>
       <div class="tree-children"><div class="tree-row"><span>⌄</span><span class="tree-icon">╱</span><b>Walls</b><small>{walls.length}</small></div>
       {#each walls as wall, i}<button class:selected-tree={selectedId===wall.id} class="tree-item" onclick={() => {selectedId=wall.id;tool='select';}}><span>—</span>Wall {String(i+1).padStart(2,'0')}<small>{distance(wall.start,wall.end).toFixed(2)} m</small></button>{/each}
-      <div class="tree-row"><span>›</span><span class="tree-icon">▱</span><span>Openings</span><small>{openings.length}</small></div><div class="tree-row muted"><span>›</span><span class="tree-icon">▦</span><span>Rooms</span><small>0</small></div></div>
+      <div class="tree-row"><span>›</span><span class="tree-icon">▱</span><span>Openings</span><small>{openings.length}</small></div><div class="tree-row"><span>⌄</span><span class="tree-icon">▦</span><b>Rooms</b><small>{rooms.length}</small></div>
+      {#each rooms as room (room.id)}<div class="tree-item room-item"><span>⌁</span>{room.name}<small>{room.area.toFixed(2)} m²</small></div>{/each}</div>
       <div class="right-footer"><button onclick={newProject}>＋ New project</button><button onclick={exportProject}>⇩ Export JSON</button></div>
     </aside>
   </div>
