@@ -18,6 +18,11 @@ export interface Opening {
   height: number;
   sill: number;
 }
+export type FurnitureKind = 'sofa' | 'bed' | 'dining-table' | 'wardrobe' | 'desk';
+export interface Furniture {
+  id: string; kind: FurnitureKind; position: Point2D; rotation: number;
+  width: number; depth: number; height: number; levelId: string;
+}
 export interface Room {
   id: string;
   name: string;
@@ -36,6 +41,7 @@ export interface Project {
   walls: Wall[];
   openings: Opening[];
   rooms: Room[];
+  furniture: Furniture[];
   createdAt: string;
   updatedAt: string;
 }
@@ -51,6 +57,7 @@ export function createEmptyProject(name = 'Untitled project'): Project {
     walls: [],
     openings: [],
     rooms: [],
+    furniture: [],
     createdAt: now,
     updatedAt: now
   };
