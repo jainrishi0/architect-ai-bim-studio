@@ -59,6 +59,12 @@ export function validateProject(project: Project): ModelIssue[] {
     if (!levelIds.has(slab.levelId)) issues.push({code:'MISSING_LEVEL',severity:'error',elementId:slab.id,message:'Slab references a level that does not exist.'});
     if (slab.finishId&&!project.finishes.some(finish=>finish.id===slab.finishId)) issues.push({code:'UNKNOWN_SLAB_FINISH',severity:'warning',elementId:slab.id,message:'Slab finish is missing from the material library.'});
   });
+  project.roofs?.forEach(roof=>{
+    register(roof.id,'Roof');
+    if(!levelIds.has(roof.levelId))issues.push({code:'MISSING_LEVEL',severity:'error',elementId:roof.id,message:'Roof references a level that does not exist.'});
+    if(roof.polygon.length<3||roof.polygon.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))||!Number.isFinite(roof.thickness)||roof.thickness<=0||!Number.isFinite(roof.pitchDegrees)||roof.pitchDegrees<0||roof.pitchDegrees>75||!Number.isFinite(roof.slopeDirection)||!Number.isFinite(roof.elevationOffset))issues.push({code:'INVALID_ROOF_GEOMETRY',severity:'error',elementId:roof.id,message:'Roof needs a finite polygon, positive thickness and pitch from 0° to 75°.'});
+    if(roof.finishId&&!project.finishes.some(f=>f.id===roof.finishId))issues.push({code:'UNKNOWN_ROOF_FINISH',severity:'warning',elementId:roof.id,message:'Roof finish is missing from the material library.'});
+  });
   project.railings?.forEach(railing=>{
     register(railing.id,'Railing');
     if(!levelIds.has(railing.levelId))issues.push({code:'MISSING_LEVEL',severity:'error',elementId:railing.id,message:'Railing references a level that does not exist.'});
