@@ -3,6 +3,7 @@ import {distance} from '../geometry/measure';
 import {furnitureFootprint} from '../geometry/furniture';
 import {columnFootprint} from '../geometry/columns';
 import {beamFootprint} from '../geometry/beams';
+import {stairFootprint} from '../geometry/stairs';
 
 const mm=(v:number)=>Math.round(v*1000*1000)/1000;
 const pair=(code:number,value:string|number)=>String(code)+'\n'+String(value)+'\n';
@@ -34,8 +35,9 @@ export function generatePlanDxf(project:Project):string {
  for(const item of project.furniture)entities+=poly(furnitureFootprint({...item,parameters:item.parameters??{}}),'FURNITURE');
  for(const column of project.columns??[])entities+=poly(columnFootprint(column),'COLUMNS');
  for(const beam of project.beams??[])entities+=poly(beamFootprint(beam),'BEAMS');
+ for(const stair of project.stairs??[]){entities+=poly(stairFootprint(stair),'STAIRS');for(let i=0;i<stair.risers;i++){const t=i/stair.risers,c=Math.cos(stair.rotation),sn=Math.sin(stair.rotation),a={x:stair.position.x+stair.run*t*c,y:stair.position.y+stair.run*t*sn},b={x:a.x-stair.width*sn,y:a.y+stair.width*c};entities+=line(a,b,'STAIRS');}}
  for(const dim of project.dimensions??[])entities+=line(dim.start,dim.end,'DIMENSIONS')+textEntity({x:(dim.start.x+dim.end.x)/2,y:(dim.start.y+dim.end.y)/2},distance(dim.start,dim.end).toFixed(dim.precision??2)+' m','DIMENSIONS');
  const header=pair(0,'SECTION')+pair(2,'HEADER')+pair(9,'$ACADVER')+pair(1,'AC1009')+pair(9,'$INSUNITS')+pair(70,4)+pair(0,'ENDSEC');
- const tables=pair(0,'SECTION')+pair(2,'TABLES')+pair(0,'TABLE')+pair(2,'LAYER')+pair(70,9)+['WALLS','GRID','ROOMS','SLABS','SLAB-VOIDS','FURNITURE','DIMENSIONS','COLUMNS','BEAMS'].map((name,i)=>pair(0,'LAYER')+pair(2,name)+pair(70,0)+pair(62,i===0?7: i===1?4: i===2?3: i===3?8: i===4?2:6)+pair(6,'CONTINUOUS')).join('')+pair(0,'ENDTAB')+pair(0,'ENDSEC');
+ const tables=pair(0,'SECTION')+pair(2,'TABLES')+pair(0,'TABLE')+pair(2,'LAYER')+pair(70,10)+['WALLS','GRID','ROOMS','SLABS','SLAB-VOIDS','FURNITURE','DIMENSIONS','COLUMNS','BEAMS','STAIRS'].map((name,i)=>pair(0,'LAYER')+pair(2,name)+pair(70,0)+pair(62,i===0?7: i===1?4: i===2?3: i===3?8: i===4?2:6)+pair(6,'CONTINUOUS')).join('')+pair(0,'ENDTAB')+pair(0,'ENDSEC');
  return header+tables+pair(0,'SECTION')+pair(2,'ENTITIES')+entities+pair(0,'ENDSEC')+pair(0,'EOF');
 }
