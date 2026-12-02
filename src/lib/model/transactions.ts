@@ -21,7 +21,7 @@ export type ModelCommand =
   | { type:'update-ramp'; rampId:string; patch:Partial<Pick<Ramp,'position'|'width'|'run'|'rise'|'thickness'|'rotation'|'levelId'|'finishId'|'properties'>> }
   | { type:'delete-ramp'; rampId:string }
   | { type:'add-stair'; stair:Stair }
-  | { type:'update-stair'; stairId:string; patch:Partial<Pick<Stair,'position'|'width'|'run'|'rise'|'risers'|'rotation'|'levelId'|'finishId'|'properties'>> }
+  | { type:'update-stair'; stairId:string; patch:Partial<Pick<Stair,'position'|'width'|'run'|'rise'|'risers'|'rotation'|'levelId'|'flights'|'landings'|'finishId'|'properties'>> }
   | { type:'delete-stair'; stairId:string }
   | { type:'add-beam'; beam:Beam }
   | { type:'update-beam'; beamId:string; patch:Partial<Pick<Beam,'start'|'end'|'width'|'depth'|'levelId'|'elevationOffset'|'finishId'|'properties'>> }
