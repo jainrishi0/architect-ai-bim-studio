@@ -32,6 +32,9 @@ def main() -> int:
     errors = [item for item in statements if str(item.get("level", "")).upper() == "ERROR"]
     warnings = [item for item in statements if str(item.get("level", "")).upper() == "WARNING"]
 
+    def safe_records(records: list[dict]) -> list[dict[str, str]]:
+        return [{str(key): str(value) for key, value in item.items()} for item in records]
+
     print(json.dumps({
         "schema": model.schema,
         "entity_count": len(list(model)),
@@ -40,8 +43,8 @@ def main() -> int:
             "IfcFurnishingElement", "IfcColumn", "IfcBeam", "IfcStairFlight",
             "IfcRamp", "IfcRailing", "IfcRoof", "IfcOpeningElement",
         )},
-        "errors": errors,
-        "warnings": warnings,
+        "errors": safe_records(errors),
+        "warnings": safe_records(warnings),
     }, indent=2))
 
     if errors:
