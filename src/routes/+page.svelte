@@ -8,6 +8,7 @@
   import { distance, snapPoint } from '$lib/geometry/measure';
   import { dimensionLinePoints, measuredDimension } from '$lib/documentation/dimensions';
   import { validateProject } from '$lib/model/validate';
+  import { checkFurnitureOverlaps } from '$lib/geometry/coordination';
   import { migrateProjectData } from '$lib/model/migrations';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
@@ -146,7 +147,7 @@
     for (const [surface, takeoff] of [['Floor', floorTakeoff], ['Ceiling', ceilingTakeoff]] as const) for (const row of takeoff) rows.push([surface,row.finish.name,String(row.elementCount),row.netArea.toFixed(2),row.orderQuantity.toFixed(2),row.unit,String(row.finish.wastePercent??0),String(row.finish.unitCost??''),row.estimatedCost==null?'':row.estimatedCost.toFixed(2)]);
     const csv=rows.map(row=>row.map(value=>'\"'+value.replaceAll('\"','\"\"')+'\"').join(',')).join('\\n'); const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='architect-ai-room-finish-schedule.csv'; a.click(); URL.revokeObjectURL(url); status='Room finish schedule exported';
   }
-  $: modelIssues = validateProject({ ...project, walls, openings, rooms, furniture, finishes });
+  $: modelIssues = [...validateProject({ ...project, walls, openings, rooms, furniture, finishes }), ...checkFurnitureOverlaps(furniture)];
   $: modelErrorCount = modelIssues.filter(issue => issue.severity === 'error').length;
   $: modelWarningCount = modelIssues.filter(issue => issue.severity === 'warning').length;
   function inspectIssue(elementId?: string) { if (!elementId) return; selectedId = elementId; tool = 'select'; status = 'Issue element selected · inspect properties and correct the model'; }
