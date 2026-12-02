@@ -53,7 +53,7 @@
       if (saved) {
         const data = migrateProjectData(JSON.parse(saved));
         if (data) {
-          project = data; dimensions = data.dimensions ?? []; wallAssemblies = data.wallAssemblies ?? []; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; furniture = Array.isArray(data.furniture) ? data.furniture : []; finishes = Array.isArray(data.finishes) ? data.finishes : []; project.rooms = rooms; project.furniture = furniture; project.finishes = finishes; status = 'Project restored · schema-v1 fields normalized';
+          project = data; dimensions = data.dimensions ?? []; grids = data.grids ?? []; wallAssemblies = data.wallAssemblies ?? []; activeLevelId = data.levels[0]?.id ?? activeLevelId; walls = data.walls; openings = Array.isArray(data.openings) ? data.openings : []; rooms = Array.isArray(data.rooms) ? data.rooms : []; furniture = Array.isArray(data.furniture) ? data.furniture : []; finishes = Array.isArray(data.finishes) ? data.finishes : []; project.rooms = rooms; project.furniture = furniture; project.finishes = finishes; status = 'Project restored · schema-v1 fields normalized';
         } else { status = 'Saved project format is unsupported or malformed'; }
       }
     } catch { status = 'Autosave could not be read; starting a fresh project'; }
