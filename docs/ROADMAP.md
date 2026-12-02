@@ -20,7 +20,7 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 **Objective:** move from line-based drafting to coordinated building elements.
 
 - [x] Extend domain types for storey height, grids, and storey-aware annotations/dimensions
-- [ ] Implement grid display, snapping, bubbles, and grid schedules
+- [x] Add persisted plan grid-axis placement, snapping, bubbles/labels, and validation (grid schedule export pending)
 - [ ] Implement wall joins, mitres, trim/extend, and junction cleanup
 - [ ] Implement polygonal slabs with voids and edge conditions
 - [ ] Implement roofs with slope, eaves/ridge and controlled intersections
@@ -38,7 +38,7 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Add finish procurement quantity and cost calculation
 - [x] Expand furniture and millwork type/parameter domain
 - [x] Add room floor/ceiling finish assignment editor and aggregated procurement schedule CSV
-- [ ] Add finish takeoff aggregation across walls, floors, ceilings, skirting, and joinery
+- [x] Add wall schedule and layered wall-assembly material takeoff with opening deductions and CSV exports (skirting/joinery takeoff pending)
 - [x] Add rotated-footprint furniture overlap warnings linked to model elements (clearance distances, circulation routes, and accessibility rule checks pending)
 - [ ] Add cabinet carcass, panel, shutter, drawer, hardware and material subassemblies
 - [ ] Add lighting and reflected-ceiling coordination model
@@ -52,6 +52,7 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [x] Add pure dimension measurement and offset-line geometry
 - [x] Implement basic persistent aligned dimension placement, witness lines, ticks, and measured labels (style presets, unit-aware formatting, arrowheads, and annotation editing pending)
 - [ ] Implement plan/section/elevation view definitions and cut geometry
+- [x] Add initial model-derived vector floor-plan SVG export (sheet layout, drawing scale and section/elevation generation pending)
 - [ ] Implement sheet composition, paper sizes, scale, title block and view placement
 - [ ] Add detail references, tags, legends, material hatches and line-weight profiles
 - [ ] Add PDF, SVG and DXF exporters with automated output checks
@@ -69,10 +70,24 @@ This roadmap targets an original, interior-first BIM application. Capability ref
 - [ ] Add material layer sets, classifications, quantities, units, property sets and stable GlobalIds
 - [ ] Add IFC import, mapping review, round-trip tests and interoperability fixtures
 - [ ] Add model-aware AI command schemas with selected context and project constraints
+- [x] Add atomic, validated model transaction API with rollback snapshot and changed-element IDs (AI preview/approval UI and persistent audit history pending)
 - [ ] Add proposed-change preview, confirmation, transaction, undo and audit log
 - [ ] Add deterministic rule checks before AI-generated edits or exports
 
 **Exit criteria:** IFC files pass an independent schema/validator and preserve key geometry, spatial containment, properties, materials, and host relationships through round-trip. AI changes are inspectable and reversible.
+
+## Newly implemented workflow slices
+
+- [x] Active storey selection and creation; new walls, openings, furniture, rooms and dimensions are associated with the selected level
+- [x] 3D wall/furniture placement respects storey elevations
+- [x] Project display-unit selector and unit-aware dimension labels
+- [x] Editable/reorderable construction layers; assigned wall thickness recalculates from the layer stack
+- [x] Layered wall material quantity schedule and export
+- [x] Wall schedule with opening deductions and linked level/assembly/finish labels
+- [x] Model-derived vector plan SVG export
+- [x] Atomic validated model transaction foundation for future AI-generated edits
+
+These are implemented slices, not the full seven workstreams. The drawing system remains short of sections/elevations, sheets and PDF/DXF; the transaction API is not yet connected to an AI command interface; IFC serialization/import, advanced geometry, cabinetry, lighting, clash/clearance rules, and full automated QA remain unfinished.
 
 ## Engineering gates across all phases
 
