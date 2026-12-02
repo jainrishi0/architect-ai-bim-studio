@@ -9,7 +9,16 @@ export interface Wall {
   height: number;
   levelId: string;
 }
-export interface Opening { id: string; wallId: string; kind: 'door' | 'window'; offset: number; width: number; height: number; sill: number; }\nexport interface Level { id: string; name: string; elevation: number; }
+export interface Opening {
+  id: string;
+  wallId: string;
+  kind: 'door' | 'window';
+  offset: number;
+  width: number;
+  height: number;
+  sill: number;
+}
+export interface Level { id: string; name: string; elevation: number; }
 export interface Project {
   schemaVersion: 1;
   id: string;
@@ -17,6 +26,7 @@ export interface Project {
   units: LengthUnit;
   levels: Level[];
   walls: Wall[];
+  openings: Opening[];
   createdAt: string;
   updatedAt: string;
 }
@@ -30,6 +40,7 @@ export function createEmptyProject(name = 'Untitled project'): Project {
     units: 'mm',
     levels: [{ id: crypto.randomUUID(), name: 'Ground Floor', elevation: 0 }],
     walls: [],
+    openings: [],
     createdAt: now,
     updatedAt: now
   };
