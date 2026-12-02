@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import * as THREE from 'three';
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-  import type { Wall, Opening } from '$lib/model/types';
+  import type { Wall, Opening, Furniture } from '$lib/model/types';
 
   let { walls = [], openings = [], furniture = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[] } = $props();
   let host: HTMLDivElement;
@@ -15,6 +15,7 @@
 
   function rebuildWalls() {
     if (!wallGroup) return;
+    wallGroup.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();}});
     wallGroup.clear();
     for (const wall of walls) {
       const dx=wall.end.x-wall.start.x, dz=wall.end.y-wall.start.y, length=Math.hypot(dx,dz);
@@ -47,6 +48,7 @@
 
   function rebuildFurniture() {
     if (!furnitureGroup) return;
+    furnitureGroup.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose());}});
     furnitureGroup.clear();
     const material = (color:number) => new THREE.MeshStandardMaterial({color,roughness:.75});
     const part = (g:THREE.Group,x:number,y:number,z:number,w:number,h:number,d:number,color:number) => {
