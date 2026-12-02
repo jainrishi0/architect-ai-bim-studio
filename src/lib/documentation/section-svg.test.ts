@@ -11,6 +11,12 @@ describe('section vector generation',()=>{
   expect(svg).toContain('Ground Floor');
   expect(svg).toContain('<rect');
  });
+ it('shows beam section depth and cut width at the intersected station',()=>{
+  const p=createEmptyProject('Beam section'),level=p.levels[0].id;
+  p.beams=[{id:'beam-cut',start:{x:2,y:-2},end:{x:2,y:2},width:.25,depth:.4,levelId:level,elevationOffset:2.6}];
+  const svg=generateSectionSvg(p,{start:{x:0,y:0},end:{x:4,y:0},name:'B-B'});
+  expect(svg).toContain('beam-cut');expect(svg).toContain('fill="#a9a7a1"');
+ });
  it('cuts a slab profile while preserving a stairwell void gap',()=>{
   const p=createEmptyProject('Slab section'),level=p.levels[0].id;
   p.slabs=[{id:'slab-cut',name:'Floor plate',polygon:[{x:0,y:0},{x:4,y:0},{x:4,y:3},{x:0,y:3}],holes:[[{x:1,y:1},{x:3,y:1},{x:3,y:2},{x:1,y:2}]],thickness:.2,levelId:level}];
