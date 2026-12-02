@@ -1,6 +1,6 @@
 import type { Project, BIMProperty } from '../model/types';
 
-export type IfcEntityType = 'IfcBuildingStorey' | 'IfcWall' | 'IfcDoor' | 'IfcWindow' | 'IfcSpace' | 'IfcFurnishingElement' | 'IfcColumn' | 'IfcBeam' | 'IfcStairFlight';
+export type IfcEntityType = 'IfcBuildingStorey' | 'IfcWall' | 'IfcDoor' | 'IfcWindow' | 'IfcSpace' | 'IfcFurnishingElement' | 'IfcColumn' | 'IfcBeam' | 'IfcStairFlight' | 'IfcRamp';
 export interface IfcPropertySetDraft { name: string; properties: BIMProperty[]; }
 export interface IfcEntityDraft {
   globalId: string; entityType: IfcEntityType; name: string; sourceId: string;
@@ -24,6 +24,7 @@ export function buildIfcExchangeDraft(project: Project): IfcExchangeDraft {
   project.columns?.forEach(c=>add({globalId:c.id,entityType:'IfcColumn',name:c.id,sourceId:c.id,storeyId:c.levelId,propertySets:[{name:'Pset_ColumnCommon',properties:[{name:'Shape',value:c.shape},{name:'Width',value:c.width},{name:'Depth',value:c.depth},{name:'Height',value:c.height}]}]}));
   project.beams?.forEach(b=>add({globalId:b.id,entityType:'IfcBeam',name:b.id,sourceId:b.id,storeyId:b.levelId,propertySets:[{name:'Pset_BeamCommon',properties:[{name:'Span',value:Math.hypot(b.end.x-b.start.x,b.end.y-b.start.y)},{name:'Width',value:b.width},{name:'Depth',value:b.depth},{name:'ElevationOffset',value:b.elevationOffset}]}]}));
   project.stairs?.forEach(st=>add({globalId:st.id,entityType:'IfcStairFlight',name:st.id,sourceId:st.id,storeyId:st.levelId,propertySets:[{name:'Pset_StairFlightCommon',properties:[{name:'OverallWidth',value:st.width},{name:'RunLength',value:st.run},{name:'TotalRise',value:st.rise},{name:'NumberOfRisers',value:st.risers},{name:'Rotation',value:st.rotation}]}]}));
+  project.ramps?.forEach(r=>add({globalId:r.id,entityType:'IfcRamp',name:r.id,sourceId:r.id,storeyId:r.levelId,propertySets:[{name:'Pset_RampCommon',properties:[{name:'OverallWidth',value:r.width},{name:'RunLength',value:r.run},{name:'TotalRise',value:r.rise},{name:'SlopeRatio',value:rampRatio(r.run,r.rise)},{name:'SlabThickness',value:r.thickness}]}]}));
   return {format:'IFC4-DRAFT-MAPPING',projectId:project.id,projectName:project.name,storeys,elements,relationships,warnings};
 }
 
@@ -38,6 +39,7 @@ function stepGuid(value:string,index:number):string {
   let n=(a<<64n)|b,out='';for(let i=0;i<22;i++){out=alphabet[Number(n&63n)]+out;n>>=6n;}
   return out;
 }
+function rampRatio(run:number,rise:number):number{return rise>0?run/rise:0;}
 function stepValue(value:string|number|boolean):string {
   if(typeof value==='boolean')return value?'.T.':'.F.';
   if(typeof value==='number')return Number.isFinite(value)?String(value):'$';
