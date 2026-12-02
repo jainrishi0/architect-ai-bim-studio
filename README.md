@@ -28,6 +28,24 @@ Architect AI BIM Studio is a new product direction for professional interior arc
 
 See [Product Brief](docs/PRODUCT_BRIEF.md), [Architecture](docs/ARCHITECTURE.md), and [Roadmap](docs/ROADMAP.md).
 
+## Implemented baseline
+
+The current working slice includes:
+
+- Persisted wall, hosted opening, room, furniture, grid, dimension, wall-assembly, sheet, level, and slab data
+- Legacy project normalization, undo snapshots, and live model validation
+- Active-storey drafting and level-aware wall/furniture/slab placement in the 3D viewport
+- Grid-axis drawing, wall endpoint/centerline snapping, and wall-junction/near-miss checks
+- Editable layered wall assemblies, room finish assignments, and wall/room/slab/assembly quantity schedules
+- Wall elevations, fitted A3 plan sheets, vector plan SVG, and millimetre-based plan DXF exports
+- Atomic validated model transactions as a foundation for future AI-generated edits
+
+CI currently runs Svelte/TypeScript checks, Vitest, and the production build. Passing a CI run validates that commit's checks; it does not mean every roadmap capability is complete.
+
+## Not yet complete
+
+Production IFC serialization/import, PDF export, fully editable sheet composition, automated section/elevation generation, advanced wall joins/trim, slab voids and edge conditions, detailed millwork, lighting systems, broader clash/accessibility analysis, and an integrated AI copilot with approval/audit UI remain in development. See the roadmap for the detailed status.
+
 ## Development
 
 Prerequisites: Node.js 20+ and npm.
