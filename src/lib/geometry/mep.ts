@@ -8,6 +8,13 @@ export interface MEPCoordinationIssue {
   message: string;
 }
 
+/** Rotated rectangular plan envelope for an equipment device. */
+export function mepDeviceFootprint(device: MEPDevice): Point2D[] {
+  const w=device.width/2, d=device.depth/2, cosine=Math.cos(device.rotation), sine=Math.sin(device.rotation);
+  const local:Point2D[]=[{x:-w,y:-d},{x:w,y:-d},{x:w,y:d},{x:-w,y:d}];
+  return local.map(point=>({x:device.position.x+point.x*cosine-point.y*sine,y:device.position.y+point.x*sine+point.y*cosine}));
+}
+
 export function mepRunLength(run: MEPRun): number {
   return Math.hypot(run.end.x - run.start.x, run.end.y - run.start.y);
 }
