@@ -18,3 +18,10 @@ jobs:
       - run: npm run check
       - run: npm run test
       - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install IfcOpenShell schema validator
+        run: python -m pip install --disable-pip-version-check ifcopenshell
+      - name: Validate exported IFC4 fixture
+        run: python scripts/validate_ifc.py ifc-validation-fixture.ifc
