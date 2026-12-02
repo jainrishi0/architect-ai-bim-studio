@@ -1,4 +1,4 @@
-import type { Project, Wall, Furniture, Opening, Room, FloorSlab, Column, Beam, Stair, Ramp, Railing, Roof } from './types';
+import type { Project, Wall, Furniture, Opening, Room, FloorSlab, Column, Beam, Stair, Ramp, Railing, Roof, MEPDevice, MEPRun } from './types';
 import { validateProject, type ModelIssue } from './validate';
 
 export type ModelCommand =
@@ -32,6 +32,12 @@ export type ModelCommand =
   | { type:'add-slab'; slab:FloorSlab }
   | { type:'update-slab'; slabId:string; patch:Partial<Pick<FloorSlab,'name'|'polygon'|'holes'|'thickness'|'levelId'|'finishId'|'assemblyId'|'properties'>> }
   | { type:'delete-slab'; slabId:string }
+  | { type:'add-mep-device'; device:MEPDevice }
+  | { type:'update-mep-device'; deviceId:string; patch:Partial<Pick<MEPDevice,'name'|'kind'|'system'|'position'|'width'|'depth'|'height'|'elevation'|'rotation'|'levelId'|'flowRate'|'electricalLoad'|'properties'>> }
+  | { type:'delete-mep-device'; deviceId:string }
+  | { type:'add-mep-run'; run:MEPRun }
+  | { type:'update-mep-run'; runId:string; patch:Partial<Pick<MEPRun,'name'|'kind'|'system'|'start'|'end'|'width'|'height'|'diameter'|'elevation'|'insulationThickness'|'levelId'|'properties'>> }
+  | { type:'delete-mep-run'; runId:string }
   | { type:'add-furniture'; item:Furniture }
   | { type:'update-furniture'; furnitureId:string; patch:Partial<Pick<Furniture,'position'|'rotation'|'width'|'depth'|'height'|'levelId'|'parameters'>> }
   | { type:'delete-furniture'; furnitureId:string }
@@ -151,6 +157,26 @@ export function applyModelTransaction(project:Project,commands:ModelCommand[]):M
       case 'delete-slab':
         if(!(draft.slabs??[]).some(s=>s.id===command.slabId))throw new ModelTransactionError('Target slab was not found.');
         draft.slabs=(draft.slabs??[]).filter(s=>s.id!==command.slabId);changed.add(command.slabId);break;
+      case 'add-mep-device':
+        if((draft.mepDevices??[]).some(item=>item.id===command.device.id))throw new ModelTransactionError('MEP device ID already exists.');
+        draft.mepDevices=[...(draft.mepDevices??[]),structuredClone(command.device)];changed.add(command.device.id);break;
+      case 'update-mep-device':{
+        const device=draft.mepDevices?.find(item=>item.id===command.deviceId);if(!device)throw new ModelTransactionError('Target MEP device was not found.');
+        Object.assign(device,structuredClone(command.patch));changed.add(command.deviceId);break;
+      }
+      case 'delete-mep-device':
+        if(!(draft.mepDevices??[]).some(item=>item.id===command.deviceId))throw new ModelTransactionError('Target MEP device was not found.');
+        draft.mepDevices=(draft.mepDevices??[]).filter(item=>item.id!==command.deviceId);changed.add(command.deviceId);break;
+      case 'add-mep-run':
+        if((draft.mepRuns??[]).some(item=>item.id===command.run.id))throw new ModelTransactionError('MEP run ID already exists.');
+        draft.mepRuns=[...(draft.mepRuns??[]),structuredClone(command.run)];changed.add(command.run.id);break;
+      case 'update-mep-run':{
+        const run=draft.mepRuns?.find(item=>item.id===command.runId);if(!run)throw new ModelTransactionError('Target MEP run was not found.');
+        Object.assign(run,structuredClone(command.patch));changed.add(command.runId);break;
+      }
+      case 'delete-mep-run':
+        if(!(draft.mepRuns??[]).some(item=>item.id===command.runId))throw new ModelTransactionError('Target MEP run was not found.');
+        draft.mepRuns=(draft.mepRuns??[]).filter(item=>item.id!==command.runId);changed.add(command.runId);break;
       case 'add-furniture':
         if(draft.furniture.some(f=>f.id===command.item.id))throw new ModelTransactionError('Furniture ID already exists.');
         draft.furniture.push(structuredClone(command.item));changed.add(command.item.id);break;
