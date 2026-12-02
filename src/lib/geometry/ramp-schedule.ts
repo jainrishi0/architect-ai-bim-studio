@@ -1,0 +1,6 @@
+import type {Project,Ramp} from '../model/types';
+import {rampPlanArea,rampSlopePercent,rampSlopeRatio,rampVolume} from './ramps';
+import {formatLength} from './length-format';
+export interface RampScheduleRow{id:string;level:string;width:number;run:number;rise:number;slopeRatio:number;slopePercent:number;planArea:number;volume:number;withinOneInTwelve:boolean;}
+export function buildRampSchedule(project:Project):RampScheduleRow[]{return(project.ramps??[]).map(r=>({id:r.id,level:project.levels.find(l=>l.id===r.levelId)?.name??'Unassigned',width:r.width,run:r.run,rise:r.rise,slopeRatio:rampSlopeRatio(r),slopePercent:rampSlopePercent(r),planArea:rampPlanArea(r),volume:rampVolume(r),withinOneInTwelve:r.rise/r.run<=1/12+1e-6}));}
+export function rampScheduleCsv(project:Project):string{const rows=[['Mark','Storey','Width','Run','Rise','Slope ratio 1:n','Slope %','Plan area m2','Material volume m3','1:12 target'],...buildRampSchedule(project).map(r=>[r.id,r.level,formatLength(r.width,project.units,3),formatLength(r.run,project.units,3),formatLength(r.rise,project.units,3),Number.isFinite(r.slopeRatio)?r.slopeRatio.toFixed(2):'Level',r.slopePercent.toFixed(2),r.planArea.toFixed(2),r.volume.toFixed(3),r.withinOneInTwelve?'PASS':'CHECK'])];return rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');}
