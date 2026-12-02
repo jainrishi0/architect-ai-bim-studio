@@ -1,4 +1,4 @@
-import type { Project, Wall, Furniture, Opening, Room, FloorSlab, Column, Beam, Stair, Ramp } from './types';
+import type { Project, Wall, Furniture, Opening, Room, FloorSlab, Column, Beam, Stair, Ramp, Railing } from './types';
 import { validateProject, type ModelIssue } from './validate';
 
 export type ModelCommand =
@@ -11,6 +11,9 @@ export type ModelCommand =
   | { type:'add-room'; room:Room }
   | { type:'update-room'; roomId:string; patch:Partial<Pick<Room,'name'|'polygon'|'levelId'|'floorFinishId'|'ceilingFinishId'|'wallFinishId'|'properties'>> }
   | { type:'delete-room'; roomId:string }
+  | { type:'add-railing'; railing:Railing }
+  | { type:'update-railing'; railingId:string; patch:Partial<Pick<Railing,'start'|'end'|'height'|'profileWidth'|'postSpacing'|'baseOffset'|'levelId'|'finishId'|'properties'>> }
+  | { type:'delete-railing'; railingId:string }
   | { type:'add-ramp'; ramp:Ramp }
   | { type:'update-ramp'; rampId:string; patch:Partial<Pick<Ramp,'position'|'width'|'run'|'rise'|'thickness'|'rotation'|'levelId'|'finishId'|'properties'>> }
   | { type:'delete-ramp'; rampId:string }
@@ -75,6 +78,16 @@ export function applyModelTransaction(project:Project,commands:ModelCommand[]):M
       case 'delete-room':
         if(!draft.rooms.some(r=>r.id===command.roomId))throw new ModelTransactionError('Target room was not found.');
         draft.rooms=draft.rooms.filter(r=>r.id!==command.roomId);changed.add(command.roomId);break;
+      case 'add-railing':
+        if((draft.railings??[]).some(r=>r.id===command.railing.id))throw new ModelTransactionError('Railing ID already exists.');
+        draft.railings=[...(draft.railings??[]),structuredClone(command.railing)];changed.add(command.railing.id);break;
+      case 'update-railing':{
+        const railing=draft.railings?.find(r=>r.id===command.railingId);if(!railing)throw new ModelTransactionError('Target railing was not found.');
+        Object.assign(railing,structuredClone(command.patch));changed.add(command.railingId);break;
+      }
+      case 'delete-railing':
+        if(!(draft.railings??[]).some(r=>r.id===command.railingId))throw new ModelTransactionError('Target railing was not found.');
+        draft.railings=(draft.railings??[]).filter(r=>r.id!==command.railingId);changed.add(command.railingId);break;
       case 'add-ramp':
         if((draft.ramps??[]).some(r=>r.id===command.ramp.id))throw new ModelTransactionError('Ramp ID already exists.');
         draft.ramps=[...(draft.ramps??[]),structuredClone(command.ramp)];changed.add(command.ramp.id);break;
