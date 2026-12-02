@@ -20,6 +20,16 @@ describe('multi-plane roof surfaces',()=>{
     expect(square.planes).toHaveLength(4);
     expect(square.ridgeLength).toBe(0);
   });
+  it('supports rotated rectangular footprints and containment in local roof axes',()=>{
+    const angle=Math.PI/4,axisU={x:Math.cos(angle),y:Math.sin(angle)},axisV={x:-Math.sin(angle),y:Math.cos(angle)};
+    const point=(u:number,v:number)=>({x:2+axisU.x*u+axisV.x*v,y:3+axisU.y*u+axisV.y*v});
+    const rotated=[point(0,0),point(10,0),point(10,6),point(0,6)];
+    const roof=buildMultiPlaneRoof({id:'ROT',outline:rotated,form:'gable',ridgeAxis:'x',eaveElevation:2.8,pitchDegrees:25,thickness:.18});
+    expect(roof.planes).toHaveLength(2);
+    expect(roof.ridgeLength).toBeCloseTo(10);
+    expect(validateRoofPenetration(rotated,[point(2,2),point(4,2),point(4,4),point(2,4)]).valid).toBe(true);
+    expect(validateRoofPenetration(rotated,[{x:11,y:3},{x:12,y:3},{x:12,y:4}]).valid).toBe(false);
+  });
   it('checks roof penetration containment and rejects unsupported geometry',()=>{
     expect(validateRoofPenetration(outline,[{x:4,y:2},{x:6,y:2},{x:6,y:4},{x:4,y:4}]).valid).toBe(true);
     expect(validateRoofPenetration(outline,[{x:11,y:2},{x:13,y:2},{x:13,y:4}]).valid).toBe(false);
