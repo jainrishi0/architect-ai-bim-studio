@@ -1,0 +1,38 @@
+import type { Project, Point2D } from '../model/types';
+import { distance } from '../geometry/measure';
+import { furnitureFootprint } from '../geometry/furniture';
+
+const escapeXml=(v:unknown)=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+
+export function generatePlanSvg(project:Project):string {
+  const points:Point2D[]=[];
+  project.walls.forEach(w=>points.push(w.start,w.end));
+  project.rooms.forEach(r=>points.push(...r.polygon));
+  (project.grids??[]).forEach(g=>points.push(g.start,g.end));
+  (project.dimensions??[]).forEach(d=>points.push(d.start,d.end));
+  project.furniture.forEach(f=>points.push(...furnitureFootprint(f)));
+  const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+  const minX=points.length?Math.min(...xs):-2,maxX=points.length?Math.max(...xs):2;
+  const minY=points.length?Math.min(...ys):-2,maxY=points.length?Math.max(...ys):2;
+  const pad=Math.max(.5,Math.max(maxX-minX,maxY-minY)*.08);
+  const left=minX-pad,top=maxY+pad,width=Math.max(.5,maxX-minX+pad*2),height=Math.max(.5,maxY-minY+pad*2);
+  const X=(x:number)=>x-left,Y=(y:number)=>top-y;
+  const xy=(p:Point2D)=>X(p.x).toFixed(4)+','+Y(p.y).toFixed(4);
+  const out:string[]=['<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 '+width.toFixed(4)+' '+height.toFixed(4)+'">'];
+  out.push('<title>'+escapeXml(project.name)+' - Plan</title><rect width="100%" height="100%" fill="#fff"/>');
+  for(const room of project.rooms)out.push('<polygon points="'+room.polygon.map(xy).join(' ')+'" fill="#f6f4ee" stroke="#777" stroke-width=".012"/>');
+  for(const axis of project.grids??[])out.push('<line x1="'+X(axis.start.x)+'" y1="'+Y(axis.start.y)+'" x2="'+X(axis.end.x)+'" y2="'+Y(axis.end.y)+'" stroke="#71919c" stroke-width=".01" stroke-dasharray=".08 .05"/><text x="'+X(axis.start.x)+'" y="'+(Y(axis.start.y)-.12)+'" font-size=".12" fill="#527783">'+escapeXml(axis.bubble??axis.name)+'</text>');
+  for(const wall of project.walls){
+    const len=distance(wall.start,wall.end),dx=(wall.end.x-wall.start.x)/(len||1),dy=(wall.end.y-wall.start.y)/(len||1);
+    const openings=project.openings.filter(o=>o.wallId===wall.id).sort((a,b)=>a.offset-b.offset);
+    let cursor=0;
+    const draw=(a:number,b:number)=>{if(b<=a)return;const p1={x:wall.start.x+dx*a,y:wall.start.y+dy*a},p2={x:wall.start.x+dx*b,y:wall.start.y+dy*b};out.push('<line x1="'+X(p1.x)+'" y1="'+Y(p1.y)+'" x2="'+X(p2.x)+'" y2="'+Y(p2.y)+'" stroke="#292929" stroke-width="'+Math.max(.025,wall.thickness)+'" stroke-linecap="square"/>');};
+    for(const o of openings){const a=Math.max(cursor,o.offset-o.width/2),b=Math.min(len,o.offset+o.width/2);draw(cursor,a);if(b>a)out.push('<line x1="'+X(wall.start.x+dx*a)+'" y1="'+Y(wall.start.y+dy*a)+'" x2="'+X(wall.start.x+dx*b)+'" y2="'+Y(wall.start.y+dy*b)+'" stroke="#fff" stroke-width="'+Math.max(.04,wall.thickness+.02)+'"/>');cursor=Math.max(cursor,b);}
+    draw(cursor,len);
+  }
+  for(const item of project.furniture)out.push('<polygon points="'+furnitureFootprint(item).map(xy).join(' ')+'" fill="#d6cdbf" fill-opacity=".65" stroke="#776957" stroke-width=".012"/>');
+  for(const dim of project.dimensions??[]){const length=distance(dim.start,dim.end).toFixed(dim.precision??2);out.push('<line x1="'+X(dim.start.x)+'" y1="'+Y(dim.start.y)+'" x2="'+X(dim.end.x)+'" y2="'+Y(dim.end.y)+'" stroke="#426d82" stroke-width=".008"/><text x="'+((X(dim.start.x)+X(dim.end.x))/2)+'" y="'+((Y(dim.start.y)+Y(dim.end.y))/2-.04)+'" text-anchor="middle" font-size=".10" fill="#426d82">'+escapeXml(dim.prefix??'')+length+' m'+escapeXml(dim.suffix??'')+'</text>');}
+  for(const room of project.rooms){const center=room.polygon.reduce((a,p)=>({x:a.x+p.x/room.polygon.length,y:a.y+p.y/room.polygon.length}),{x:0,y:0});out.push('<text x="'+X(center.x)+'" y="'+Y(center.y)+'" text-anchor="middle" font-size=".14" fill="#333">'+escapeXml(room.name)+' - '+room.area.toFixed(2)+' m2</text>');}
+  out.push('<text x="'+pad+'" y="'+(height-pad*.3)+'" font-size=".12" fill="#555">'+escapeXml(project.name)+' | Model-derived plan | SVG</text></svg>');
+  return out.join('\n');
+}
