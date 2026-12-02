@@ -12,6 +12,7 @@
   import { migrateProjectData } from '$lib/model/migrations';
   import { gridLabelPosition } from '$lib/geometry/grids';
   import { buildAssemblyTakeoff } from '$lib/geometry/assembly-takeoff';
+  import { generatePlanSvg } from '$lib/documentation/plan-svg';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
 
@@ -245,6 +246,10 @@
   function newProject() {
     saveUndo();project = createEmptyProject('Untitled interior'); walls = []; openings = []; rooms = []; furniture = []; finishes=[]; wallAssemblies=[]; project.wallAssemblies=[]; dimensions=[]; project.dimensions=[]; grids=[]; project.grids=[]; project.rooms = []; project.furniture = []; project.finishes=[]; firstPoint = null; selectedId = null; status = 'New project created';
   }
+  function exportPlanSvg() {
+    const svg=generatePlanSvg({...project,walls,openings,rooms,furniture,dimensions,grids,wallAssemblies,finishes});
+    const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-plan.svg';a.click();URL.revokeObjectURL(url);status='Vector plan SVG exported';
+  }
   function exportProject() {
     const payload = { ...project, walls, openings, rooms, furniture, finishes, dimensions, updatedAt: new Date().toISOString() };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -285,7 +290,7 @@
   <header class="bar">
     <a class="brand" href="/" aria-label="Architect AI BIM Studio"><span class="logo">A<span>.</span></span><span><b>ARCHITECT AI</b><small>BIM STUDIO</small></span></a>
     <div class="project-name"><span class="green"></span><input aria-label="Project name" bind:value={project.name} /><small>LOCAL PROJECT</small></div>
-    <div class="head-actions"><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
+    <div class="head-actions"><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
   </header>
 
   <div class="layout">
