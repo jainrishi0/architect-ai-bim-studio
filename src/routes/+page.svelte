@@ -1,106 +1,185 @@
 <script lang="ts">
-  const modules = [
-    { number: '01', title: 'Plan', detail: 'Draft walls, openings and room boundaries', state: 'Foundation' },
-    { number: '02', title: 'Model', detail: 'Build a coordinated, editable 3D model', state: 'Planned' },
-    { number: '03', title: 'Interior', detail: 'Finishes, furniture and custom millwork', state: 'Planned' },
-    { number: '04', title: 'Document', detail: 'Schedules, quantities and drawing sheets', state: 'Planned' }
-  ];
+  import { createEmptyProject, type Point2D, type Wall } from '$lib/model/types';
+  import { distance, snapPoint } from '$lib/geometry/measure';
+
+  type Tool = 'select' | 'wall';
+  let project = createEmptyProject('Untitled interior');
+  let tool: Tool = 'wall';
+  let walls: Wall[] = [];
+  let selectedId: string | null = null;
+  let firstPoint: Point2D | null = null;
+  let cursor: Point2D | null = null;
+  let snap = true;
+  let grid = true;
+  let zoom = 100;
+  let undoStack: Wall[][] = [];
+  let status = 'Click once to start a wall, then click to finish';
+  let canvas: SVGSVGElement;
+
+  const worldToSvg = (p: Point2D) => ({ x: 600 + p.x * zoom, y: 360 - p.y * zoom });
+  function eventPoint(event: PointerEvent): Point2D {
+    const rect = canvas.getBoundingClientRect();
+    return { x: (event.clientX - rect.left) * 1200 / rect.width, y: (event.clientY - rect.top) * 720 / rect.height };
+  }
+  function svgToWorld(p: Point2D): Point2D {
+    const raw = { x: (p.x - 600) / zoom, y: (360 - p.y) / zoom };
+    return snap ? snapPoint(raw, 0.25) : raw;
+  }
+  function saveUndo() { undoStack = [...undoStack, walls.map(w => ({ ...w, start: { ...w.start }, end: { ...w.end } }))]; }
+  function onMove(event: PointerEvent) { cursor = svgToWorld(eventPoint(event)); }
+  function onCanvasClick(event: PointerEvent) {
+    const point = svgToWorld(eventPoint(event));
+    if (tool === 'wall') {
+      if (!firstPoint) {
+        firstPoint = point;
+        status = 'Choose the endpoint · Esc cancels';
+      } else {
+        if (distance(firstPoint, point) < 0.05) { status = 'Wall too short — choose a longer segment'; return; }
+        saveUndo();
+        walls = [...walls, { id: crypto.randomUUID(), start: firstPoint, end: point, thickness: 0.15, height: 3, levelId: project.levels[0].id }];
+        firstPoint = null;
+        selectedId = walls[walls.length - 1].id;
+        status = `Wall added · ${(distance(walls[walls.length - 1].start, walls[walls.length - 1].end)).toFixed(2)} m`;
+      }
+    } else {
+      const nearest = [...walls].reverse().find(w => {
+        const a = worldToSvg(w.start), b = worldToSvg(w.end);
+        const p = eventPoint(event);
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const t = Math.max(0, Math.min(1, ((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy || 1)));
+        return Math.hypot(p.x-(a.x+t*dx), p.y-(a.y+t*dy)) < 12;
+      });
+      selectedId = nearest?.id ?? null;
+      status = nearest ? 'Wall selected · Delete to remove' : 'Ready · Select a wall or choose Wall';
+    }
+  }
+  function deleteSelected() {
+    if (!selectedId) return;
+    saveUndo(); walls = walls.filter(w => w.id !== selectedId); selectedId = null; status = 'Selected wall deleted';
+  }
+  function undo() {
+    if (!undoStack.length) return;
+    walls = undoStack[undoStack.length - 1]; undoStack = undoStack.slice(0, -1); selectedId = null; status = 'Undo complete';
+  }
+  function newProject() {
+    project = createEmptyProject('Untitled interior'); saveUndo(); walls = []; firstPoint = null; selectedId = null; status = 'New project created';
+  }
+  function exportProject() {
+    const payload = { ...project, walls, updatedAt: new Date().toISOString() };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'architect-ai-project.json'; a.click(); URL.revokeObjectURL(url);
+    status = 'Project JSON exported';
+  }
+  function handleKey(event: KeyboardEvent) {
+    if (event.key === 'Escape') { firstPoint = null; status = 'Wall command cancelled'; }
+    if (event.key === 'Delete' || event.key === 'Backspace') deleteSelected();
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); undo(); }
+  }
+  $: wallLength = selectedId ? (walls.find(w => w.id === selectedId) ? distance(walls.find(w => w.id === selectedId)!.start, walls.find(w => w.id === selectedId)!.end) : 0) : 0;
+  $: wallSvg = walls.map(w => ({ ...w, a: worldToSvg(w.start), b: worldToSvg(w.end) }));
+  $: ghostStart = firstPoint ? worldToSvg(firstPoint) : null;
+  $: ghostEnd = cursor ? worldToSvg(cursor) : null;
 </script>
 
 <svelte:head>
-  <title>Architect AI BIM Studio</title>
-  <meta name="description" content="An interior-first, AI-native BIM and spatial design studio." />
+  <title>Architect AI BIM Studio — Plan</title>
+  <meta name="description" content="Precision-first interior architecture and BIM workspace." />
 </svelte:head>
 
-<main class="shell">
-  <header class="topbar">
-    <a class="brand" href="/" aria-label="Architect AI BIM Studio home">
-      <span class="mark">A<span>.</span></span>
-      <span class="brand-copy"><strong>ARCHITECT AI</strong><small>BIM STUDIO</small></span>
-    </a>
-    <div class="top-meta"><span class="live-dot"></span> PRODUCT FOUNDATION <span class="version">v0.1</span></div>
+<svelte:window onkeydown={handleKey} />
+
+<div class="app">
+  <header class="bar">
+    <a class="brand" href="/" aria-label="Architect AI BIM Studio"><span class="logo">A<span>.</span></span><span><b>ARCHITECT AI</b><small>BIM STUDIO</small></span></a>
+    <div class="project-name"><span class="green"></span><input aria-label="Project name" bind:value={project.name} /><small>LOCAL PROJECT</small></div>
+    <div class="head-actions"><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
   </header>
 
-  <section class="hero">
-    <div class="eyebrow">THE DESIGN WORKSPACE, REIMAGINED</div>
-    <h1>Think in space.<br /><em>Build with precision.</em></h1>
-    <p class="intro">A connected studio for interior architecture — from the first measured line to a coordinated model, material story and construction-ready documentation.</p>
-    <div class="hero-actions">
-      <button class="primary" onclick={() => document.getElementById('workspace')?.scrollIntoView({ behavior: 'smooth' })}>Explore workspace <span>↘</span></button>
-      <span class="quiet">Independent · Open foundation · AI-native</span>
-    </div>
-  </section>
+  <div class="layout">
+    <aside class="left">
+      <div class="panel-title">DESIGN TOOLS <span>01</span></div>
+      <button class:active={tool === 'select'} class="tool" onclick={() => { tool = 'select'; firstPoint = null; status = 'Select a wall'; }}><span class="tool-icon">↖</span><span><b>Select</b><small>Inspect model elements</small></span><kbd>V</kbd></button>
+      <button class:active={tool === 'wall'} class="tool" onclick={() => { tool = 'wall'; selectedId = null; status = 'Click start point, then endpoint'; }}><span class="tool-icon">╱</span><span><b>Wall</b><small>Draw measured walls</small></span><kbd>W</kbd></button>
+      <button class="tool disabled" title="Coming in the next build"><span class="tool-icon">▱</span><span><b>Opening</b><small>Doors & windows</small></span><kbd>O</kbd></button>
+      <button class="tool disabled" title="Coming in the next build"><span class="tool-icon">▦</span><span><b>Room</b><small>Detect room boundaries</small></span><kbd>R</kbd></button>
+      <div class="panel-title settings-title">SNAPPING</div>
+      <label class="setting"><span>Grid snap <small>250 mm increments</small></span><input type="checkbox" bind:checked={snap} /></label>
+      <label class="setting"><span>Grid visibility</span><input type="checkbox" bind:checked={grid} /></label>
+      <div class="panel-title settings-title">LEVELS <button class="tiny">＋</button></div>
+      <div class="level"><span class="level-icon">⌂</span><span><b>Ground Floor</b><small>Elevation 0.000 m</small></span><span class="active-dot"></span></div>
+      <div class="side-bottom"><div class="tiny-label">MODEL STATUS</div><div class="model-status"><span></span> Geometry engine online</div><small>Changes are in this browser session until exported.</small></div>
+    </aside>
 
-  <section id="workspace" class="workspace">
-    <div class="workspace-head">
-      <div><div class="eyebrow">WORKSPACE / OVERVIEW</div><h2>One project. Every layer.</h2></div>
-      <span class="project-tag">NEW PROJECT <b>+</b></span>
-    </div>
-    <div class="modules">
-      {#each modules as module}
-        <article class="module">
-          <div class="module-top"><span>{module.number}</span><span class:foundation={module.state === 'Foundation'} class="state">{module.state}</span></div>
-          <h3>{module.title}</h3>
-          <p>{module.detail}</p>
-          <div class="module-line"></div>
-        </article>
-      {/each}
-    </div>
-    <div class="canvas-preview">
-      <div class="canvas-toolbar"><span>MODEL SPACE</span><span>ORTHOGRAPHIC <b>⌄</b></span><span>MM <b>⌄</b></span></div>
-      <div class="canvas-grid"><div class="axis-x"></div><div class="axis-y"></div><div class="draft-room"><span>01</span><span>ROOM BOUNDARY · PREVIEW</span></div></div>
-      <div class="canvas-footer"><span>Geometry engine is being established</span><span>● READY FOR ITERATION</span></div>
-    </div>
-  </section>
-
-  <footer><span>ARCHITECT AI BIM STUDIO</span><span>DESIGNED FOR THE WAY SPACES ARE MADE.</span></footer>
-</main>
+    <main class="main">
+      <div class="toolbar">
+        <div class="view-label"><span class="view-icon">⌗</span><b>FLOOR PLAN</b><span class="slash">/</span><small>GROUND FLOOR</small></div>
+        <div class="toolbar-right"><span class="unit">METRES <b>⌄</b></span><button class="square" onclick={() => zoom = Math.min(zoom * 1.2, 240)}>＋</button><button class="square" onclick={() => zoom = Math.max(zoom / 1.2, 40)}>－</button><button class="square" onclick={() => zoom = 100}>⌖</button></div>
+      </div>
+      <section class="drawing">
+        <div class="drawing-corner">MODEL SPACE <span>·</span> 2D</div>
+        <svg bind:this={canvas} viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid meet" class="canvas" class:grid-on={grid} onpointermove={onMove} onclick={onCanvasClick} role="application" aria-label="Interactive floor plan editor">
+          <defs>
+            <pattern id="smallGrid" width={zoom * .25} height={zoom * .25} patternUnits="userSpaceOnUse" x={600 % (zoom*.25)} y={360 % (zoom*.25)}><path d="M 0 0 H 100 V 100" fill="none" stroke="#272931" stroke-width="0.7" /></pattern>
+            <pattern id="majorGrid" width={zoom} height={zoom} patternUnits="userSpaceOnUse" x={600 % zoom} y={360 % zoom}><path d="M 0 0 H 400 V 400" fill="none" stroke="#343640" stroke-width="1" /></pattern>
+          </defs>
+          {#if grid}<rect width="1200" height="720" fill="url(#smallGrid)" /><rect width="1200" height="720" fill="url(#majorGrid)" />{/if}
+          <line x1="0" y1="360" x2="1200" y2="360" stroke="#6c4d3c" stroke-opacity=".55" stroke-width="1"/><line x1="600" y1="0" x2="600" y2="720" stroke="#4a6074" stroke-opacity=".5" stroke-width="1"/>
+          <g transform="translate(600 360)"><text x="12" y="-10" fill="#a27d5c" font-size="10">X</text><text x="10" y="22" fill="#7593ac" font-size="10">Y</text></g>
+          {#each wallSvg as wall (wall.id)}
+            <line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke={selectedId === wall.id ? '#e4bd7d' : '#d9d6ce'} stroke-width={Math.max(wall.thickness * zoom, 7)} stroke-linecap="square" />
+            <line x1={wall.a.x} y1={wall.a.y} x2={wall.b.x} y2={wall.b.y} stroke={selectedId === wall.id ? '#f6dba8' : '#85858a'} stroke-width="1.2" />
+            {#if selectedId === wall.id}
+              <circle cx={wall.a.x} cy={wall.a.y} r="5" fill="#c9a66b"/><circle cx={wall.b.x} cy={wall.b.y} r="5" fill="#c9a66b"/>
+              <text x={(wall.a.x+wall.b.x)/2+8} y={(wall.a.y+wall.b.y)/2-12} fill="#e5c48b" font-size="13">{distance(wall.start, wall.end).toFixed(2)} m</text>
+            {/if}
+          {/each}
+          {#if ghostStart && ghostEnd}
+            <line x1={ghostStart.x} y1={ghostStart.y} x2={ghostEnd.x} y2={ghostEnd.y} stroke="#c9a66b" stroke-width="10" stroke-opacity=".45" stroke-dasharray="7 5"/>
+            <circle cx={ghostStart.x} cy={ghostStart.y} r="5" fill="#e4bd7d"/><circle cx={ghostEnd.x} cy={ghostEnd.y} r="5" fill="#e4bd7d"/>
+            <text x={ghostEnd.x+12} y={ghostEnd.y-12} fill="#e4bd7d" font-size="13">{distance(firstPoint!, cursor!).toFixed(2)} m</text>
+          {/if}
+          <g transform="translate(32 665)"><rect width="132" height="27" rx="4" fill="#1c1d23" stroke="#353640"/><text x="12" y="17" fill="#9b9ca5" font-size="10">1 m <tspan fill="#62646d">━━━</tspan></text></g>
+        </svg>
+        <div class="coordinates"><span>ORIGIN <b>0.000, 0.000</b></span><span>SNAP <b>{snap ? '250 mm' : 'OFF'}</b></span><span>ZOOM <b>{Math.round(zoom)}%</b></span></div>
+      </section>
+      <div class="statusbar"><span class="status-light"></span><span>{status}</span><span class="status-right">WALLS <b>{walls.length}</b> <span class="sep">|</span> SELECTED <b>{selectedId ? '1' : '0'}</b></span></div>
+      <section class="bottom-panel">
+        <div class="properties-head"><span>PROPERTIES <i>/</i> {selectedId ? 'WALL' : 'PROJECT'}</span>{#if selectedId}<button class="delete" onclick={deleteSelected}>Delete element ×</button>{/if}</div>
+        {#if selectedId && walls.find(w => w.id === selectedId)}
+          {@const selected = walls.find(w => w.id === selectedId)!}
+          <div class="properties-grid"><div><small>Length</small><b>{wallLength.toFixed(3)} m</b></div><div><small>Thickness</small><b>{(selected.thickness*1000).toFixed(0)} mm</b></div><div><small>Height</small><b>{selected.height.toFixed(2)} m</b></div><div><small>Element ID</small><b class="id">{selected.id.slice(0,8).toUpperCase()}</b></div></div>
+        {:else}
+          <div class="empty-properties">Select a model element to inspect its dimensions and properties. Draw walls with the Wall tool to begin your plan.</div>
+        {/if}
+      </section>
+    </main>
+    <aside class="right">
+      <div class="panel-title">PROJECT <span>⌘</span></div>
+      <div class="project-card"><div class="project-icon">⌂</div><b>{project.name || 'Untitled project'}</b><small>Interior architecture</small><div class="project-divider"></div><div class="project-stat"><span>Model elements</span><b>{walls.length}</b></div><div class="project-stat"><span>Levels</span><b>{project.levels.length}</b></div><div class="project-stat"><span>Area</span><b>—</b></div></div>
+      <div class="panel-title right-title">MODEL TREE <span>⌄</span></div>
+      <div class="tree-row"><span>⌄</span><span class="tree-icon">▤</span><b>Ground Floor</b></div>
+      <div class="tree-children"><div class="tree-row"><span>⌄</span><span class="tree-icon">╱</span><b>Walls</b><small>{walls.length}</small></div>
+      {#each walls as wall, i}<button class:selected-tree={selectedId===wall.id} class="tree-item" onclick={() => {selectedId=wall.id;tool='select';}}><span>—</span>Wall {String(i+1).padStart(2,'0')}<small>{distance(wall.start,wall.end).toFixed(2)} m</small></button>{/each}
+      <div class="tree-row muted"><span>›</span><span class="tree-icon">▱</span><span>Openings</span><small>0</small></div><div class="tree-row muted"><span>›</span><span class="tree-icon">▦</span><span>Rooms</span><small>0</small></div></div>
+      <div class="right-footer"><button onclick={newProject}>＋ New project</button><button onclick={exportProject}>⇩ Export JSON</button></div>
+    </aside>
+  </div>
+</div>
 
 <style>
-  .shell { max-width: 1440px; margin: auto; padding: 0 64px; }
-  .topbar { height: 88px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
-  .brand { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
-  .mark { font: 800 31px Manrope; letter-spacing: -3px; color: #f2eee5; }
-  .mark span { color: var(--accent); }
-  .brand-copy { display: grid; gap: 2px; font-size: 10px; letter-spacing: 1.7px; }
-  .brand-copy small { color: var(--muted); font-size: 9px; letter-spacing: 2.5px; }
-  .top-meta { font-size: 10px; letter-spacing: 1.3px; color: var(--muted); display: flex; align-items: center; gap: 9px; }
-  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: #9bc49c; }
-  .version { border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; margin-left: 8px; }
-  .hero { padding: 94px 0 84px; max-width: 850px; }
-  .eyebrow { color: var(--accent); font-size: 10px; font-weight: 700; letter-spacing: 2.2px; }
-  h1 { font: 600 clamp(48px, 6vw, 86px)/1.05 Manrope; letter-spacing: -4px; margin: 26px 0; }
-  h1 em { font-style: normal; color: #a5a6af; }
-  .intro { color: #a5a6af; font-size: 16px; line-height: 1.8; max-width: 610px; }
-  .hero-actions { display: flex; align-items: center; gap: 22px; margin-top: 32px; }
-  .primary { border: 0; background: var(--accent); color: #17140f; padding: 13px 18px; border-radius: 5px; font-weight: 700; font-size: 12px; }
-  .primary span { margin-left: 18px; }
-  .quiet { color: var(--muted); font-size: 11px; }
-  .workspace { border: 1px solid var(--line); border-radius: 12px; padding: 30px; background: #15161b; }
-  .workspace-head { display: flex; justify-content: space-between; align-items: end; margin-bottom: 25px; }
-  h2 { font: 600 25px Manrope; letter-spacing: -.8px; margin: 10px 0 0; }
-  .project-tag { font-size: 10px; letter-spacing: 1px; color: var(--muted); }
-  .project-tag b { color: var(--accent); font-size: 16px; margin-left: 10px; }
-  .modules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  .module { background: var(--surface-1); border: 1px solid #292a32; border-radius: 7px; padding: 18px; min-height: 150px; }
-  .module-top { display: flex; justify-content: space-between; font-size: 10px; color: #777985; }
-  .state { color: #767984; font-size: 9px; }
-  .state.foundation { color: #a5c8a7; }
-  h3 { font: 600 19px Manrope; margin: 24px 0 7px; }
-  .module p { color: var(--muted); font-size: 11px; line-height: 1.5; min-height: 32px; margin: 0; }
-  .module-line { height: 2px; width: 30px; background: #41424c; margin-top: 15px; }
-  .canvas-preview { margin-top: 14px; background: #101115; border: 1px solid #292a32; border-radius: 7px; overflow: hidden; }
-  .canvas-toolbar, .canvas-footer { display: flex; justify-content: space-between; padding: 12px 16px; font-size: 9px; letter-spacing: 1px; color: #7e808b; }
-  .canvas-toolbar { border-bottom: 1px solid #25262d; }
-  .canvas-toolbar b { color: #b7b8c0; margin-left: 8px; }
-  .canvas-grid { height: 190px; position: relative; background-image: linear-gradient(#22232a 1px, transparent 1px), linear-gradient(90deg, #22232a 1px, transparent 1px); background-size: 24px 24px; background-position: center; }
-  .axis-x, .axis-y { position: absolute; background: #51423a; opacity: .8; }
-  .axis-x { width: 100%; height: 1px; top: 50%; }
-  .axis-y { height: 100%; width: 1px; left: 50%; }
-  .draft-room { position: absolute; width: 210px; height: 110px; border: 1px solid #c9a66b; top: 50%; left: 50%; transform: translate(-50%,-50%); display: flex; flex-direction: column; justify-content: space-between; padding: 9px; color: #c9a66b; font-size: 8px; letter-spacing: 1px; }
-  .canvas-footer { border-top: 1px solid #25262d; }
-  .canvas-footer span:last-child { color: #8db28e; }
-  footer { display: flex; justify-content: space-between; color: #62646f; font-size: 9px; letter-spacing: 1.4px; padding: 28px 0 38px; }
-  @media (max-width: 850px) { .shell { padding: 0 22px; } .hero { padding: 65px 0; } .modules { grid-template-columns: repeat(2, 1fr); } .workspace { padding: 18px; } h1 { letter-spacing: -2px; } }
-  @media (max-width: 520px) { .top-meta { font-size: 8px; } .hero-actions { align-items: flex-start; flex-direction: column; } .modules { grid-template-columns: 1fr; } .workspace-head { align-items: flex-start; flex-direction: column; gap: 16px; } footer { gap: 16px; flex-direction: column; } }
+  .app{height:100vh;min-height:700px;background:#121318;color:#e7e6e2;font:12px 'DM Sans',sans-serif;display:flex;flex-direction:column;overflow:hidden}
+  .bar{height:66px;flex-shrink:0;border-bottom:1px solid #2c2d34;display:flex;align-items:center;padding:0 22px;gap:36px;background:#17181e}
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#eee;min-width:190px}.logo{font:800 27px Manrope;letter-spacing:-3px}.logo span{color:#c9a66b}.brand b{display:block;font-size:10px;letter-spacing:1.6px}.brand small{display:block;font-size:8px;letter-spacing:2px;color:#777984;margin-top:3px}
+  .project-name{display:flex;align-items:center;gap:9px;border-left:1px solid #34353c;padding-left:28px;flex:1}.project-name input{background:none;border:0;color:#d9d8d4;font-size:12px;width:180px;outline:none}.project-name small{color:#686a75;font-size:8px;letter-spacing:1.4px}.green{width:6px;height:6px;background:#90b393;border-radius:50%}
+  .head-actions{display:flex;gap:10px}.head-actions button,.gold{border:1px solid #3a3b43;background:#202127;color:#b8b9c0;padding:9px 12px;border-radius:5px;font-size:10px}.head-actions button:disabled{opacity:.35}.head-actions .gold{background:#c9a66b;color:#1c1710;border-color:#c9a66b;font-weight:700}
+  .layout{display:grid;grid-template-columns:218px minmax(0,1fr) 240px;flex:1;min-height:0}.left,.right{background:#17181e;padding:18px 13px;border-right:1px solid #2c2d34;position:relative;min-width:0}.right{border-right:0;border-left:1px solid #2c2d34}.panel-title{display:flex;justify-content:space-between;color:#777984;font-size:9px;letter-spacing:1.5px;padding:2px 8px 15px}.panel-title span{color:#555761}
+  .tool{width:100%;display:flex;align-items:center;gap:10px;padding:10px 8px;border:1px solid transparent;border-radius:6px;background:transparent;color:#9b9ca5;text-align:left;margin-bottom:3px}.tool.active{background:#292720;border-color:#51432f;color:#e1c18a}.tool-icon{font-size:18px;width:22px;text-align:center}.tool b{display:block;font-size:11px;font-weight:600}.tool small{display:block;font-size:9px;color:#72747f;margin-top:4px}.tool kbd{margin-left:auto;color:#6b6d77;font-size:9px;border:1px solid #373841;border-radius:3px;padding:3px 5px}.tool.disabled{opacity:.4;cursor:not-allowed}.settings-title{margin-top:25px;border-top:1px solid #2b2c33;padding-top:18px}.setting{display:flex;justify-content:space-between;align-items:center;padding:7px 8px;color:#b6b7bd;font-size:10px}.setting small{display:block;color:#6e707a;font-size:9px;margin-top:4px}.setting input{accent-color:#c9a66b}.tiny{background:none;border:0;color:#c9a66b}.level{display:flex;align-items:center;gap:9px;padding:10px 8px;background:#25262c;border-radius:5px}.level-icon{color:#c9a66b;font-size:16px}.level b{display:block;font-size:10px}.level small{display:block;color:#777984;font-size:9px;margin-top:3px}.active-dot{margin-left:auto;width:5px;height:5px;background:#94b596;border-radius:50%}.side-bottom{position:absolute;bottom:18px;left:20px;right:20px;border-top:1px solid #30313a;padding-top:15px}.tiny-label{font-size:8px;color:#62646e;letter-spacing:1.5px}.model-status{margin:10px 0;color:#aeb0b8;font-size:10px}.model-status span,.status-light{display:inline-block;width:5px;height:5px;background:#8eb391;border-radius:50%;margin-right:7px}.side-bottom>small{font-size:9px;line-height:1.5;color:#666873}
+  .main{min-width:0;display:flex;flex-direction:column;background:#121318}.toolbar{height:48px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #2b2c33;padding:0 17px}.view-label{display:flex;align-items:center;gap:9px;font-size:9px;letter-spacing:1px}.view-icon{color:#c9a66b;font-size:16px}.view-label small{color:#71737d}.slash{color:#4b4d56}.toolbar-right{display:flex;align-items:center;gap:5px}.unit{font-size:9px;color:#8d8f98;margin-right:10px}.unit b{color:#c9a66b;margin-left:5px}.square{height:26px;width:28px;border:1px solid #34353d;border-radius:4px;background:#1d1e24;color:#b4b5bc;font-size:13px}
+  .drawing{position:relative;flex:1;min-height:250px;margin:12px;border:1px solid #2c2d35;border-radius:6px;overflow:hidden;background:#14151a}.drawing-corner{position:absolute;top:12px;left:14px;z-index:1;color:#777984;font-size:8px;letter-spacing:1.3px;pointer-events:none}.drawing-corner span{color:#c9a66b;margin:0 5px}.canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}.canvas.grid-on{background:#15161b}.coordinates{position:absolute;bottom:10px;left:12px;right:12px;display:flex;gap:16px;font-size:8px;letter-spacing:.7px;color:#666873;pointer-events:none}.coordinates b{color:#a4a5ad;font-weight:500}
+  .statusbar{height:28px;border-top:1px solid #292a31;border-bottom:1px solid #292a31;display:flex;align-items:center;padding:0 14px;gap:6px;color:#8e9099;font-size:9px}.status-right{margin-left:auto;color:#666873;font-size:8px;letter-spacing:1px}.status-right b{color:#b6b7bd}.sep{margin:0 8px;color:#42444d}
+  .bottom-panel{height:145px;flex-shrink:0;padding:12px 16px}.properties-head{display:flex;justify-content:space-between;color:#777984;font-size:9px;letter-spacing:1.2px}.properties-head i{font-style:normal;color:#c9a66b;margin:0 6px}.delete{border:0;background:none;color:#cf8e7e;font-size:9px}.properties-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:20px}.properties-grid small{display:block;color:#747680;font-size:9px;margin-bottom:7px}.properties-grid b{font-size:12px;font-weight:500}.properties-grid .id{font-size:10px;color:#c9a66b}.empty-properties{color:#696b75;font-size:10px;margin-top:18px}
+  .project-card{padding:13px 11px;background:#22232a;border:1px solid #30313a;border-radius:6px}.project-icon{font-size:17px;color:#c9a66b;margin-bottom:9px}.project-card>b{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis}.project-card>small{display:block;color:#777984;font-size:9px;margin-top:4px}.project-divider{height:1px;background:#383941;margin:14px 0 10px}.project-stat{display:flex;justify-content:space-between;color:#777984;font-size:9px;margin:9px 0}.project-stat b{color:#c5c6cc;font-weight:500}.right-title{margin-top:26px;border-top:1px solid #30313a;padding-top:17px}.tree-row{display:flex;align-items:center;gap:8px;color:#b5b6bd;font-size:10px;padding:8px 4px}.tree-row>b{font-weight:500}.tree-icon{color:#c9a66b}.tree-row small,.tree-item small{margin-left:auto;color:#747680;font-size:9px}.tree-children{padding-left:10px}.tree-item{width:100%;display:flex;align-items:center;gap:8px;padding:7px 6px;border:0;background:transparent;color:#858791;font-size:9px;text-align:left;border-radius:3px}.tree-item.selected-tree{background:#332d22;color:#e0bd80}.muted{color:#656771}.right-footer{position:absolute;bottom:18px;left:13px;right:13px;display:grid;gap:7px}.right-footer button{background:#22232a;border:1px solid #353640;color:#aeb0b8;padding:9px;border-radius:4px;text-align:left;font-size:10px}
+  @media(max-width:1050px){.layout{grid-template-columns:180px minmax(0,1fr)}.right{display:none}.bar{gap:15px}.project-name{padding-left:15px}}
+  @media(max-width:680px){.layout{grid-template-columns:54px minmax(0,1fr)}.left{padding:14px 5px}.panel-title,.tool small,.tool kbd,.setting,.level,.side-bottom{display:none}.tool{justify-content:center;padding:10px 2px}.tool>span:nth-child(2){display:none}.tool-icon{font-size:19px}.settings-title{display:block;font-size:0;padding:0;margin:12px 0;border:0}.bar{padding:0 10px}.brand{min-width:auto}.brand>span:nth-child(2),.project-name small{display:none}.project-name{padding-left:8px}.project-name input{width:95px}.head-actions .quiet{display:none}.drawing{margin:6px}.bottom-panel{height:115px;padding:10px}.properties-grid{grid-template-columns:repeat(2,1fr);margin-top:10px}.empty-properties{line-height:1.4}.status-right{display:none}}
 </style>
