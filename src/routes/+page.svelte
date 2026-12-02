@@ -25,6 +25,7 @@
   import { generateSectionSvg } from '$lib/documentation/section-svg';
   import { exportIfc4Step } from '$lib/exchange/ifc-step';
   import { applyModelTransaction, type ModelCommand } from '$lib/model/transactions';
+  import { openingScheduleCsv } from '$lib/geometry/opening-schedule';
   import ModelViewport from '$lib/viewport/ModelViewport.svelte';
   let viewMode: '2d' | '3d' = '2d';
 
@@ -226,6 +227,10 @@
     const csv=rows.map(row=>row.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(',')).join('\n');
     const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-room-schedule.csv';a.click();URL.revokeObjectURL(url);status='Room schedule exported';
   }
+  function exportOpeningSchedule() {
+    const csv=openingScheduleCsv({...project,walls,openings});
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='architect-ai-door-window-schedule.csv';a.click();URL.revokeObjectURL(url);status='Door/window schedule exported · host and storey linked';
+  }
   function exportWallSchedule() {
     const rows=[['Wall ID','Level','Length m','Height m','Thickness m','Gross area m2','Opening area m2','Net area m2','Assembly','Finish'],...wallSchedule.map(r=>[r.wallId,r.level,r.length.toFixed(3),r.height.toFixed(3),r.thickness.toFixed(3),r.grossArea.toFixed(2),r.openingArea.toFixed(2),r.netArea.toFixed(2),r.assembly,r.finish])];
     const csv=rows.map(row=>row.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(',')).join('\n');
@@ -397,7 +402,7 @@
   <header class="bar">
     <a class="brand" href="/" aria-label="Architect AI BIM Studio"><span class="logo">A<span>.</span></span><span><b>ARCHITECT AI</b><small>BIM STUDIO</small></span></a>
     <div class="project-name"><span class="green"></span><input aria-label="Project name" bind:value={project.name} /><small>LOCAL PROJECT</small></div>
-    <div class="head-actions"><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="quiet" onclick={exportPlanDxf}>Plan DXF ↗</button><button class="quiet" onclick={exportSectionSvg}>Section SVG ↗</button><button class="quiet" onclick={runValidatedModelBatch}>Model batch ↗</button><button class="quiet" onclick={exportIfc}>IFC4 ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
+    <div class="head-actions"><button class="quiet" onclick={undo} disabled={!undoStack.length}>↶ Undo</button><button class="quiet" onclick={exportPlanSvg}>Plan SVG ↗</button><button class="quiet" onclick={exportPlanDxf}>Plan DXF ↗</button><button class="quiet" onclick={exportSectionSvg}>Section SVG ↗</button><button class="quiet" onclick={exportOpeningSchedule}>Openings CSV ↗</button><button class="quiet" onclick={runValidatedModelBatch}>Model batch ↗</button><button class="quiet" onclick={exportIfc}>IFC4 ↗</button><button class="gold" onclick={exportProject}>Export project ↗</button></div>
   </header>
 
   <div class="layout">
