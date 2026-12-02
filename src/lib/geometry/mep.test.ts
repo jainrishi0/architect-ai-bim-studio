@@ -25,6 +25,12 @@ describe('MEP coordination and schedules', () => {
       {x:0,y:.2},{x:4,y:.2},{x:4,y:-.2},{x:0,y:-.2}
     ]);
   });
+  it('does not treat separated collinear service runs as a clash', () => {
+    const separated={...duct,id:'D-2',start:{x:5,y:0},end:{x:9,y:0}};
+    expect(checkMEPCoordination([], [duct,separated])).toEqual([]);
+    const touching={...duct,id:'D-3',start:{x:4,y:0},end:{x:8,y:0}};
+    expect(checkMEPCoordination([], [duct,touching]).some(issue=>issue.code==='MEP_RUN_CROSSING')).toBe(true);
+  });
   it('detects service crossings and equipment-to-run clearance conflicts', () => {
     const issues = checkMEPCoordination([diffuser], [duct, pipe], .05);
     expect(issues.some(issue => issue.code === 'MEP_RUN_CROSSING')).toBe(true);
