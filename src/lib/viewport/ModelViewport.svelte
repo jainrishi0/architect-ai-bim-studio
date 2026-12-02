@@ -2,9 +2,9 @@
   import { onMount } from 'svelte';
   import * as THREE from 'three';
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-  import type { Wall, Opening, Furniture, MaterialFinish, Level, FloorSlab, Column, Beam } from '$lib/model/types';
+  import type { Wall, Opening, Furniture, MaterialFinish, Level, FloorSlab, Column, Beam, Stair } from '$lib/model/types';
 
-  let { walls = [], openings = [], furniture = [], finishes = [], levels = [], slabs = [], columns = [], beams = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[]; finishes: MaterialFinish[]; levels:Level[]; slabs:FloorSlab[]; columns:Column[]; beams:Beam[] } = $props();
+  let { walls = [], openings = [], furniture = [], finishes = [], levels = [], slabs = [], columns = [], beams = [], stairs = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[]; finishes: MaterialFinish[]; levels:Level[]; slabs:FloorSlab[]; columns:Column[]; beams:Beam[]; stairs:Stair[] } = $props();
   let host: HTMLDivElement;
   let scene: THREE.Scene;
   let camera: THREE.PerspectiveCamera;
@@ -15,6 +15,7 @@
   let slabGroup: THREE.Group;
   let columnGroup: THREE.Group;
   let beamGroup: THREE.Group;
+  let stairGroup: THREE.Group;
 
   function rebuildWalls() {
     if (!wallGroup) return;
@@ -65,6 +66,21 @@
       const finish=finishes.find(item=>item.id===slab.finishId);
       const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:finish?.colorHex??0xb9b1a3,roughness:.85}));
       mesh.position.y=(levels.find(level=>level.id===slab.levelId)?.elevation??0)-slab.thickness;mesh.receiveShadow=true;mesh.castShadow=true;slabGroup.add(mesh);
+    }
+  }
+  function rebuildStairs(){
+    if(!stairGroup)return;
+    stairGroup.traverse((o:THREE.Object3D)=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach((m:THREE.Material)=>m.dispose());}});
+    stairGroup.clear();
+    for(const stair of stairs){
+      if(stair.risers<1||stair.run<=0||stair.rise<=0)continue;
+      const level=levels.find(l=>l.id===stair.levelId)?.elevation??0,finish=finishes.find(f=>f.id===stair.finishId),material=new THREE.MeshStandardMaterial({color:finish?.colorHex??0xb8b1a5,roughness:.75});
+      const flight=new THREE.Group(),tread=stair.run/stair.risers,riser=stair.rise/stair.risers;
+      for(let i=0;i<stair.risers;i++){
+        const treadMesh=new THREE.Mesh(new THREE.BoxGeometry(tread,.045,stair.width),material.clone());treadMesh.position.set(tread*(i+.5),riser*(i+1)-.0225,-stair.width/2);treadMesh.castShadow=true;treadMesh.receiveShadow=true;flight.add(treadMesh);
+        if(i<stair.risers-1){const riserMesh=new THREE.Mesh(new THREE.BoxGeometry(.035,riser,stair.width),material.clone());riserMesh.position.set(tread*(i+1),riser*(i+1)/2,-stair.width/2);riserMesh.castShadow=true;flight.add(riserMesh);}
+      }
+      flight.position.set(stair.position.x,level,-stair.position.y);flight.rotation.y=stair.rotation;stairGroup.add(flight);
     }
   }
   function rebuildBeams(){
@@ -126,6 +142,7 @@
     slabGroup=new THREE.Group();scene.add(slabGroup);rebuildSlabs();
     columnGroup=new THREE.Group();scene.add(columnGroup);rebuildColumns();
     beamGroup=new THREE.Group();scene.add(beamGroup);rebuildBeams();
+    stairGroup=new THREE.Group();scene.add(stairGroup);rebuildStairs();
     controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=0.07;controls.target.set(0,1,0);
     const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};
     const observer=new ResizeObserver(resize);observer.observe(host);resize();
@@ -137,9 +154,10 @@
   $effect(() => { slabs; levels; finishes; if(slabGroup) rebuildSlabs(); });
   $effect(() => { columns; levels; finishes; if(columnGroup) rebuildColumns(); });
   $effect(() => { beams; levels; finishes; if(beamGroup) rebuildBeams(); });
+  $effect(() => { stairs; levels; finishes; if(stairGroup) rebuildStairs(); });
 </script>
 <div class="viewport" bind:this={host} aria-label="Interactive 3D building model">
-  {#if walls.length===0}<div class="hint">3D MODEL · Add walls in Floor Plan to build the model</div>{:else}<div class="count">{walls.length} WALLS · {openings.length} OPENINGS · {columns.length} COLUMNS · {beams.length} BEAMS · {furniture.length} FURNITURE · ORBIT / PAN / ZOOM</div>{/if}
+  {#if walls.length===0}<div class="hint">3D MODEL · Add walls in Floor Plan to build the model</div>{:else}<div class="count">{walls.length} WALLS · {openings.length} OPENINGS · {columns.length} COLUMNS · {beams.length} BEAMS · {stairs.length} STAIRS · {furniture.length} FURNITURE · ORBIT / PAN / ZOOM</div>{/if}
 </div>
 <style>
 .viewport{position:absolute;inset:0;overflow:hidden;background:#14151a}
