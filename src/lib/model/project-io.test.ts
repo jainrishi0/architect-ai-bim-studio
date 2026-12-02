@@ -1,0 +1,15 @@
+import {describe,it,expect} from 'vitest';
+import {createEmptyProject} from './types';
+import {parseProjectJson,serializeProjectJson} from './project-io';
+describe('project JSON interchange',()=>{
+ it('round-trips every optional BIM collection without dropping slabs or sheets',()=>{
+  const p=createEmptyProject('Exchange');p.slabs=[{id:'s',name:'S',polygon:[{x:0,y:0},{x:2,y:0},{x:2,y:2}],holes:[],thickness:.2,levelId:p.levels[0].id}];p.sheets=[{id:'sh',name:'Plan',number:'A101',paper:'A3',scale:'1:100',viewIds:[]}];p.grids=[{id:'g',name:'A',start:{x:0,y:0},end:{x:0,y:3}}];
+  const result=parseProjectJson(serializeProjectJson(p));expect(result.project.slabs).toEqual(p.slabs);expect(result.project.sheets).toEqual(p.sheets);expect(result.project.grids).toEqual(p.grids);expect(result.issues).toEqual([]);
+ });
+ it('normalizes missing optional collections and rejects invalid schema',()=>{
+  const p=createEmptyProject();delete (p as Partial<typeof p>).slabs;
+  expect(parseProjectJson(JSON.stringify(p)).project.slabs).toEqual([]);
+  expect(()=>parseProjectJson('{"schemaVersion":99}')).toThrow(/Unsupported/);
+  expect(()=>parseProjectJson('{broken')).toThrow(/valid JSON/);
+ });
+});
