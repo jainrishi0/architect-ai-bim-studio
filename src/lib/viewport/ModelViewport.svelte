@@ -2,9 +2,9 @@
   import { onMount } from 'svelte';
   import * as THREE from 'three';
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-  import type { Wall, Opening, Furniture, MaterialFinish, Level } from '$lib/model/types';
+  import type { Wall, Opening, Furniture, MaterialFinish, Level, FloorSlab } from '$lib/model/types';
 
-  let { walls = [], openings = [], furniture = [], finishes = [], levels = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[]; finishes: MaterialFinish[]; levels:Level[] } = $props();
+  let { walls = [], openings = [], furniture = [], finishes = [], levels = [], slabs = [] }: { walls: Wall[]; openings: Opening[]; furniture: Furniture[]; finishes: MaterialFinish[]; levels:Level[]; slabs:FloorSlab[] } = $props();
   let host: HTMLDivElement;
   let scene: THREE.Scene;
   let camera: THREE.PerspectiveCamera;
@@ -12,6 +12,7 @@
   let controls: OrbitControls;
   let wallGroup: THREE.Group;
   let furnitureGroup: THREE.Group;
+  let slabGroup: THREE.Group;
 
   function rebuildWalls() {
     if (!wallGroup) return;
@@ -48,6 +49,21 @@
     }
   }
 
+  function rebuildSlabs() {
+    if(!slabGroup)return;
+    slabGroup.traverse((o:THREE.Object3D)=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach((m:THREE.Material)=>m.dispose());}});
+    slabGroup.clear();
+    for(const slab of slabs){
+      if(slab.polygon.length<3)continue;
+      const shape=new THREE.Shape();shape.moveTo(slab.polygon[0].x,-slab.polygon[0].y);
+      for(let i=1;i<slab.polygon.length;i++)shape.lineTo(slab.polygon[i].x,-slab.polygon[i].y);
+      shape.closePath();
+      const geometry=new THREE.ExtrudeGeometry(shape,{depth:Math.max(.001,slab.thickness),bevelEnabled:false,steps:1});geometry.rotateX(-Math.PI/2);
+      const finish=finishes.find(item=>item.id===slab.finishId);
+      const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:finish?.colorHex??0xb9b1a3,roughness:.85}));
+      mesh.position.y=(levels.find(level=>level.id===slab.levelId)?.elevation??0)-slab.thickness;mesh.receiveShadow=true;mesh.castShadow=true;slabGroup.add(mesh);
+    }
+  }
   function rebuildFurniture() {
     if (!furnitureGroup) return;
     furnitureGroup.traverse((o:THREE.Object3D)=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach((m:THREE.Material)=>m.dispose());}});
@@ -82,6 +98,7 @@
     floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
     wallGroup=new THREE.Group();scene.add(wallGroup);rebuildWalls();
     furnitureGroup=new THREE.Group();scene.add(furnitureGroup);rebuildFurniture();
+    slabGroup=new THREE.Group();scene.add(slabGroup);rebuildSlabs();
     controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=0.07;controls.target.set(0,1,0);
     const resize=()=>{const w=Math.max(host.clientWidth,1),h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};
     const observer=new ResizeObserver(resize);observer.observe(host);resize();
@@ -90,6 +107,7 @@
   });
   $effect(() => { walls; openings; finishes; if(wallGroup) rebuildWalls(); });
   $effect(() => { furniture; if(furnitureGroup) rebuildFurniture(); });
+  $effect(() => { slabs; levels; finishes; if(slabGroup) rebuildSlabs(); });
 </script>
 <div class="viewport" bind:this={host} aria-label="Interactive 3D building model">
   {#if walls.length===0}<div class="hint">3D MODEL · Add walls in Floor Plan to build the model</div>{:else}<div class="count">{walls.length} WALLS · {openings.length} OPENINGS · {furniture.length} FURNITURE · ORBIT / PAN / ZOOM</div>{/if}
