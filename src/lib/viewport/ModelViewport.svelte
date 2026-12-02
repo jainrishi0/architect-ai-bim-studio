@@ -3,6 +3,7 @@
   import * as THREE from 'three';
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
   import type { Wall, Opening, Furniture, MaterialFinish, Level, FloorSlab, Column, Beam, Stair, Ramp, Railing, Roof, MEPDevice, MEPRun } from '$lib/model/types';
+  import { buildCabinetAssembly, cabinetSpecFromFurniture } from '$lib/geometry/cabinetry';
   import { roofElevationAt } from '$lib/geometry/roofs';
   import { buildMultiPlaneRoof } from '$lib/geometry/multi-plane-roofs';
 
@@ -220,6 +221,19 @@
       const seat=p.seatHeight??Math.min(.46,h*.55),back=p.backHeight??h*.9,arm=p.armHeight??h*.7,top=p.topThickness??.06,leg=p.legHeight??Math.max(.08,h-top),panel=p.panelThickness??.025;
       const finish=colorHex(p.finishColor??'#8a8174'),fabric=colorHex(p.upholsteryColor??'#77695c');
       if(item.kind==='sofa'||item.kind==='armchair'||item.kind==='bench'){const sw=item.kind==='armchair'?w*.78:w,sd=item.kind==='bench'?d*.86:d*.82;part(g,0,seat*.48,0,sw,seat*.22,sd,fabric);part(g,0,seat+(back-seat)*.45,-d*.38,sw,Math.max(.12,back-seat),.12,fabric);if(item.kind!=='bench'){part(g,-w*.44,arm*.48,0,w*.12,arm,d*.9,finish);part(g,w*.44,arm*.48,0,w*.12,arm,d*.9,finish);}for(const sx of [-1,1])for(const sz of [-1,1])part(g,sx*w*.38,seat*.22,sz*d*.34,.045,seat*.42,.045,finish);}
+      else if(['wardrobe','bookshelf','tv-console','nightstand','kitchen-base','kitchen-wall','kitchen-island','vanity'].includes(item.kind)){
+        try{
+          const assembly=buildCabinetAssembly(cabinetSpecFromFurniture(item));
+          for(const panelPart of assembly.parts){
+            const panelColor=panelPart.materialRole==='back'?0x9b978f:panelPart.materialRole==='interior'?0xaaa69e:finish;
+            const cx=panelPart.x+panelPart.width/2-w/2,cy=panelPart.z+panelPart.height/2,cz=d/2-panelPart.y-panelPart.depth/2;
+            part(g,cx,cy,cz,panelPart.width,panelPart.height,panelPart.depth,panelColor);
+          }
+          for(let index=0;index<Math.min(4,p.drawerCount??0);index++)part(g,0,h*.2+index*.11,d/2+.03,.08,.018,.025,0x6f6a63);
+        }catch{
+          part(g,0,h/2,0,w,h,d,finish);
+        }
+      }
       else if(item.kind==='bed'){part(g,0,.18,0,w,.32,d,finish);part(g,0,.37,0,w*.94,.12,d*.91,0xd5cbb9);part(g,0,h*.55,-d*.46,w,.75,.1,finish);part(g,-w*.25,.49,-d*.28,w*.35,.12,.25,0xe7dfd2);part(g,w*.25,.49,-d*.28,w*.35,.12,.25,0xe7dfd2);}
       else if(['dining-table','desk','coffee-table','side-table','vanity','kitchen-island'].includes(item.kind)){part(g,0,h-top/2,0,w,top,d,finish);for(const sx of [-1,1])for(const sz of [-1,1])part(g,sx*w*.42,leg/2,sz*d*.38,.06,Math.max(.05,leg),.06,finish);for(let n=0;n<Math.min(4,p.drawerCount??0);n++)part(g,0,h*.65-n*.09,d/2+.012,w*.35,.07,.025,finish);}
       else if(item.kind==='dining-chair'){part(g,0,seat,0,w*.9,.07,d*.82,finish);part(g,0,back*.55,-d*.35,w*.9,Math.max(.1,back-seat),.06,finish);for(const sx of [-1,1])for(const sz of [-1,1])part(g,sx*w*.38,seat/2,sz*d*.32,.04,seat,.04,finish);}
