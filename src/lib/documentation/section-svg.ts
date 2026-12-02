@@ -1,6 +1,7 @@
 import type {Project,Point2D} from '../model/types';
 import {formatLength} from '../geometry/length-format';
 import {roofElevationAt} from '../geometry/roofs';
+import { buildStairAssemblyGeometry } from '../geometry/stair-layouts';
 
 export interface SectionLine { start:Point2D; end:Point2D; name?:string; }
 interface Cut { station:number; wallId:string; wallPosition:number; level:number; height:number; thickness:number; }
@@ -57,13 +58,33 @@ export function generateSectionSvg(project:Project,line:SectionLine):string {
   const pts=[`${X(t0)},${Y(z0)}`,`${X(t1)},${Y(z1)}`,`${X(t1)},${Y(z1-ramp.thickness)}`,`${X(t0)},${Y(z0-ramp.thickness)}`];
   out.push(`<polygon points="${pts.join(' ')}" fill="#8ba7a1" fill-opacity=".65" stroke="#4e6f68" stroke-width=".025"/><text x="${X((t0+t1)/2)}" y="${Y(Math.max(z0,z1))-.08}" text-anchor="middle" font-size=".12" fill="#42635c">${esc(ramp.id)} · slope ${(ramp.rise/ramp.run*100).toFixed(1)}%</text>`);
  }
- for(const stair of project.stairs??[]){
-  const sx=Math.cos(stair.rotation),sy=Math.sin(stair.rotation),cross=sx*(line.start.y-stair.position.y)-sy*(line.start.x-stair.position.x);
-  const dot=sx*vx/len+sy*vy/len;if(Math.abs(dot)<.9||Math.abs(cross)>stair.width/2)continue;
-  const level=project.levels.find(l=>l.id===stair.levelId)?.elevation??0,baseT=((stair.position.x-line.start.x)*vx+(stair.position.y-line.start.y)*vy)/(len*len),runT=stair.run*dot/len;
-  const points:string[]=[];for(let i=0;i<=stair.risers;i++){const t=baseT*len+runT*len*i/stair.risers,z=level+stair.rise*i/stair.risers;points.push(`${X(t)},${Y(z)}`);if(i<stair.risers)points.push(`${X(t)},${Y(level+stair.rise*(i+1)/stair.risers)}`);}
-  out.push(`<polyline points="${points.join(' ')}" fill="none" stroke="#766b58" stroke-width=".045"/><text x="${X(baseT*len)}" y="${Y(level+stair.rise)-.1}" font-size=".13" fill="#514b40">${esc(stair.id)} · ${stair.risers} risers</text>`);
- }
+  for(const stair of project.stairs??[]){
+   let assembly;try{assembly=buildStairAssemblyGeometry(stair);}catch{continue;}
+   const level=project.levels.find(l=>l.id===stair.levelId)?.elevation??0;
+   for(const flight of assembly.flights){
+    for(const tread of flight.treads){
+     const a=tread.polygon[0],b=tread.polygon[1],dx=b.x-a.x,dy=b.y-a.y,depth=Math.hypot(dx,dy);
+     if(depth<1e-8)continue;
+     const parallel=Math.abs((dx*vx+dy*vy)/(depth*len));
+     const cross=Math.abs(vx*(tread.center.y-line.start.y)-vy*(tread.center.x-line.start.x))/len;
+     if(parallel<.9||cross>flight.width/2)continue;
+     const sa=((a.x-line.start.x)*vx+(a.y-line.start.y)*vy)/len;
+     const sb=((b.x-line.start.x)*vx+(b.y-line.start.y)*vy)/len;
+     const lo=Math.min(sa,sb),hi=Math.max(sa,sb),z=level+tread.elevation;
+     out.push(`<line x1="${X(lo)}" y1="${Y(z)}" x2="${X(hi)}" y2="${Y(z)}" stroke="#766b58" stroke-width=".045"/><line x1="${X(hi)}" y1="${Y(z-flight.riserHeight)}" x2="${X(hi)}" y2="${Y(z)}" stroke="#766b58" stroke-width=".035"/>`);
+    }
+   }
+   for(const landing of assembly.landings){
+    const p=landing.polygon,a=p[0],b=p[1],edge=Math.hypot(b.x-a.x,b.y-a.y);
+    const center={x:p.reduce((sum,q)=>sum+q.x/4,0),y:p.reduce((sum,q)=>sum+q.y/4,0)};
+    const cross=Math.abs(vx*(center.y-line.start.y)-vy*(center.x-line.start.x))/len;
+    const parallel=Math.abs(((b.x-a.x)*vx+(b.y-a.y)*vy)/(Math.max(1e-8,edge)*len));
+    if(parallel<.9||cross>Math.hypot(p[2].x-b.x,p[2].y-b.y)/2)continue;
+    const s0=((a.x-line.start.x)*vx+(a.y-line.start.y)*vy)/len,s1=((b.x-line.start.x)*vx+(b.y-line.start.y)*vy)/len;
+    out.push(`<line x1="${X(Math.min(s0,s1))}" y1="${Y(level+landing.elevation)}" x2="${X(Math.max(s0,s1))}" y2="${Y(level+landing.elevation)}" stroke="#766b58" stroke-width=".05"/>`);
+   }
+   out.push(`<text x="${X(0)}" y="${Y(level+assembly.totalRise)-.1}" font-size=".13" fill="#514b40">${esc(stair.id)} · ${assembly.flights.length} flights</text>`);
+  }
  for(const beam of project.beams??[]){
   const bx=beam.end.x-beam.start.x,by=beam.end.y-beam.start.y,den=vx*by-vy*bx;if(Math.abs(den)<1e-8)continue;
   const ax=beam.start.x-line.start.x,ay=beam.start.y-line.start.y,t=(ax*by-ay*bx)/den,u=(ax*vy-ay*vx)/den;if(t<0||t>1||u<0||u>1)continue;
